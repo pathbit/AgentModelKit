@@ -52,3 +52,16 @@ Desktop.ini
 tmp/
 temp/
 scratch/
+
+# Local AgentDevKit outputs
+/.agents/
+/.codex/
+/AGENTS.md
+/.github/hooks/
+/.github/skills/
+/.github/agents/
+/.github/instructions/
+/.github/prompts/
+/.github/rules/
+/.github/copilot/
+/.github/copilot-instructions.md

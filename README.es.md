@@ -196,19 +196,16 @@ valida y reutiliza el mismo tarball en npmjs, GitHub Packages y GitHub Releases.
 
 ## AgentDevKit
 
-El repositorio incluye el [kit compartido](https://github.com/pathbit/AgentModelKit/blob/main/.pbai4devs/README.md), las
-[referencias de Codex](https://github.com/pathbit/AgentModelKit/tree/main/.codex) y [AGENTS.md](https://github.com/pathbit/AgentModelKit/blob/main/AGENTS.md).
+La [carpeta compartida](https://github.com/pathbit/AgentModelKit/blob/main/.pbai4devs/README.md) reúne los recursos de AgentDevKit.
 
-Para ejecutar la CLI del kit, instala [Node.js 24+ con npm y npx](https://nodejs.org/es/download).
-Ejecuta este comando desde la raíz para generar la selección y los índices locales.
+El archivo [.pbai4devs/project.json](https://github.com/pathbit/AgentModelKit/blob/main/.pbai4devs/project.json) selecciona portugués y el cliente Codex. Con [Node.js 24 LTS o posterior](https://nodejs.org/es/download), ejecuta estos comandos desde la raíz del clon:
 
 ```console
-npx @pathbit/agentdevkit@0.0.41 init
+node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs
+node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs --check
 ```
 
-En la primera ejecución, la CLI añade un bloque de referencia gestionado a `AGENTS.md`.
-Usa las flechas y **Espacio** para seleccionar agentes. Pulsa **Enter** para confirmar.
-La guía también cubre actualizaciones y diagnóstico. [Inicio rápido de AgentDevKit](https://github.com/pathbit/AgentDevKit/blob/main/README.es.md#inicio-rápido)
+La sincronización restaura `AGENTS.md`, `.agents/` y `.codex/` en la copia de trabajo. Git ignora esos archivos. Git también ignora las referencias locales de Copilot en `.github` y versiona la infraestructura de GitHub. Para cambiar la selección compartida, revisa el manifiesto y sincroniza de nuevo.
 
 ---
 
