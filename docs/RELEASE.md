@@ -6,19 +6,20 @@ O pacote deste projeto é `@pathbit/agentmodelkit`. Ele tem ciclo próprio de ve
 
 ## Executar o pacote publicado
 
-O [pacote público no npmjs](https://www.npmjs.com/package/@pathbit/agentmodelkit) é o caminho principal. Use `@latest` para acompanhar a versão estável mais recente ou informe o número para executar sempre a mesma versão.
+O [pacote público no npmjs](https://www.npmjs.com/package/@pathbit/agentmodelkit)
+é o caminho principal. O [guia de instalação](../README.md#outras-formas-de-executar)
+mostra como executar com npm, pnpm, Yarn, tarball do GitHub Release ou Git.
+Confira a versão em execução.
 
-```bash
-npx --yes @pathbit/agentmodelkit@latest opencode
-npx --yes @pathbit/agentmodelkit@0.0.3 opencode vscode copilot
-npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz freellmapi
+```console
+npx --yes @pathbit/agentmodelkit@latest --version
+npx --yes @pathbit/agentmodelkit@0.0.3 --version
+npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz --version
 ```
 
-No npm 11 ou anterior, retire `--allow-remote=root` do comando do tarball.
+Com npm 11 ou anterior, omita `--allow-remote=root` no comando do tarball.
 
-O comando com a URL do GitHub usa o tarball público anexado ao GitHub Release. Para usar `@latest` ou uma versão exata pelo GitHub Packages, defina `@pathbit:registry=https://npm.pkg.github.com` no ambiente npm em que vai executar o comando e configure a autenticação. [Como autenticar no GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages).
-
-Para executar o código da `main` com Git, siga [Outras formas de executar](../README.md#outras-formas-de-executar).
+GitHub Packages é uma alternativa autenticada. Para usar `@latest` ou uma versão exata pelo GitHub Packages, defina `@pathbit:registry=https://npm.pkg.github.com` no ambiente npm em que vai executar o comando e configure a autenticação. [Como autenticar no GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages).
 
 ## Antes de publicar
 

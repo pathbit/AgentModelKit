@@ -6,19 +6,20 @@ The package is `@pathbit/agentmodelkit`. It has its own version lifecycle, with 
 
 ## Run the published package
 
-Use the [public package on npmjs](https://www.npmjs.com/package/@pathbit/agentmodelkit) by default. Use `@latest` for the newest stable release or specify the version number to run the same version every time.
+Use the [public package on npmjs](https://www.npmjs.com/package/@pathbit/agentmodelkit)
+by default. The [installation guide](../README.en.md#other-ways-to-run)
+covers npm, pnpm, Yarn, GitHub release tarballs and Git.
+Check the version in use with these commands.
 
-```bash
-npx --yes @pathbit/agentmodelkit@latest opencode
-npx --yes @pathbit/agentmodelkit@0.0.3 opencode vscode copilot
-npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz freellmapi
+```console
+npx --yes @pathbit/agentmodelkit@latest --version
+npx --yes @pathbit/agentmodelkit@0.0.3 --version
+npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz --version
 ```
 
 On npm 11 or earlier, omit `--allow-remote=root` from the tarball command.
 
-The command with the GitHub URL uses the public tarball attached to the GitHub Release. To use `@latest` or an exact version through GitHub Packages, set `@pathbit:registry=https://npm.pkg.github.com` in the npm environment where you will run the command and configure authentication. [Authenticating to GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages).
-
-To run the code from `main` with Git, see [Other ways to run](../README.en.md#other-ways-to-run).
+GitHub Packages is an authenticated alternative. To use `@latest` or an exact version through GitHub Packages, set `@pathbit:registry=https://npm.pkg.github.com` in the npm environment where you will run the command and configure authentication. [Authenticating to GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages).
 
 ## Before publishing
 

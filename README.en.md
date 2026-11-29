@@ -9,24 +9,46 @@ CLI help and messages are in English.
 
 ## Prerequisites
 
-**Required.** Install [Node.js](https://nodejs.org/en/download) to run AgentModelKit. The minimum version is 18. Use a current LTS release whenever possible. Node.js includes `npm` and `npx`. Check them with `node -v` and `npx --version`.
+Install [Node.js 18 or later](https://nodejs.org/en/download). Prefer a
+supported LTS release. The official distribution includes npm and npx.
+Check with `node --version` and `npm --version`. If you prefer `dlx`, install
+[pnpm][pnpm-install] or [modern Yarn][yarn-install].
 
-To **use** a configured model, you also need the chosen client. If you choose FreeLLMAPI, it must already be running. Your provider may require an account or a key. AgentModelKit can generate the configuration before the client is available.
-
-Git is required when running from the source on GitHub. [Download Git][git-download]
+To use the models, install your chosen client and configure the provider
+credential. FreeLLMAPI requires a running instance.
+[Git][git-download] is needed to run from a Git URL or clone the
+repository.
 
 ## Quick start
 
-Open a terminal in your project folder. npmjs is the default way to run the kit. Use `@latest` for the newest stable release. Specify the version number to run the same version every time.
+In your project folder, run the [npmjs package][npm-package] without
+signing in. Check the version and preview the OpenCode Console (PAYG)
+configuration using the catalog bundled with AgentModelKit.
+
+```console
+npx --yes @pathbit/agentmodelkit@latest --version
+npx --yes @pathbit/agentmodelkit@latest init --providers opencode --tiers payg --targets opencode --yes --dry-run
+```
+
+The preview prints a line such as `[opencode] dry run · … selected model(s)`
+with the path `.opencode/opencode.json`. To apply, remove `--dry-run` and run
+the same command. The CLI reports `updated` or `no changes`. Your client
+needs `OPENCODE_API_KEY` to authenticate to Console.
+
+Use the following command for the interactive menu.
 
 ```console
 npx --yes @pathbit/agentmodelkit@latest opencode
-npx --yes @pathbit/agentmodelkit@0.0.3 opencode vscode copilot
 ```
 
-Use **↑↓** to navigate, **Space** to mark each client and **Enter** to confirm the selection. Press **A** to select all or clear the selection. The wizard asks for a plan or connection and for the token when needed.
+Use **↑↓** to navigate, **Space** to select clients, **A** to select or
+clear all, and **Enter** to confirm. The wizard also asks for the plan
+or connection and requests a key when needed.
 
-Add `--project-dir <path>` to configure OpenCode in another project.
+To use another folder in OpenCode, pass `--project-dir <path>`.
+Check the paths and model counts with `npx --yes @pathbit/agentmodelkit@latest doctor`.
+To verify authentication, select a model in the client, send a message
+and confirm that it receives a reply.
 
 | To… | Quick option |
 | --- | --- |
@@ -39,31 +61,54 @@ Add `--project-dir <path>` to configure OpenCode in another project.
 
 ## Other ways to run
 
-On npm 12 or later, these commands permit only the specified source.
-On npm 11 or earlier, omit `--allow-remote=root` or `--allow-git=root`.
+Use one of these package managers to run the package from npmjs.
+`@latest` requests the version marked as latest on npmjs. Pin a version
+for reproducible automation runs.
+
+| Package manager | Latest stable release | Pinned version |
+| --- | --- | --- |
+| npm | `npx --yes @pathbit/agentmodelkit@latest --version` | `npx --yes @pathbit/agentmodelkit@0.0.3 --version` |
+| pnpm | `pnpm dlx @pathbit/agentmodelkit@latest --version` | `pnpm dlx @pathbit/agentmodelkit@0.0.3 --version` |
+| Yarn | `yarn dlx @pathbit/agentmodelkit@latest --version` | `yarn dlx @pathbit/agentmodelkit@0.0.3 --version` |
+
+After confirming the version, replace `--version` with `init` and the
+quick-start options. See the
+[pnpm][pnpm-dlx] and [modern Yarn][yarn-dlx] references.
+
+If pnpm or Yarn enforces a minimum release age, `@latest` may resolve to
+an earlier version. Check the `--version` output. A pinned version can
+also be refused until it becomes eligible. Wait for the release or use
+the `npx` command for a newly published version.
+[pnpm policy][pnpm-age] · [Yarn policy][yarn-age]
+
+### Optional GitHub sources
+
+You can also use a GitHub release tarball or the `main` branch.
+npm 12 or later requires permission for these sources. On npm 11 or
+earlier, omit `--allow-remote=root` or `--allow-git=root`.
 [Official npm options][npm-source-options].
 
-### From a GitHub release
+#### From a GitHub release
 
 Run the `.tgz` for a published version. It requires Node.js and its bundled `npx`.
 
 ```console
-npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz opencode
+npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz --version
 ```
 
-### From the source on GitHub
+#### From the source on GitHub
 
 With [Git installed][git-download], run the development version from the `main` branch.
 
 ```console
-npx --yes --allow-git=root "git+https://github.com/pathbit/AgentModelKit.git#main" opencode
+npx --yes --allow-git=root "git+https://github.com/pathbit/AgentModelKit.git#main" --version
 ```
 
 ## Direct use and automation
 
 `npx` downloads the package to the npm cache and runs the CLI. The command configures client files and leaves installation of editors, extensions, providers, runtimes and models to you. A `--dry-run` leaves configuration, credentials and backups untouched.
 
-To run the examples from GitHub, replace `@pathbit/agentmodelkit` with the tarball or Git URL shown in [Other ways to run](#other-ways-to-run).
+To run the examples from GitHub, replace the `npx --yes @pathbit/agentmodelkit` prefix with the [command for your chosen source](#other-ways-to-run) up to and including its URL. Keep the npm options for your version and put the example's CLI arguments after the URL.
 
 ```bash
 # Configure OpenCode in VS Code and Copilot CLI.
@@ -138,10 +183,13 @@ The package includes catalog files in `data/`. `catalog update` uses a cache out
 npm run check
 npm test
 npm run test:package
-npm run catalog:update -- --dry-run
 ```
 
-Reviewed changes go to `main`. The maintainer approves the release tag after testing. The [release process](docs/RELEASE.en.md) validates the tag, tests the package and uses the same tarball for npmjs, GitHub Packages and GitHub Releases.
+The [contribution guide](CONTRIBUTING.en.md) explains how to test the
+checkout without a dependency installation step. Reviewed changes go to
+`main`. The maintainer approves the release tag after testing. The
+[release process](docs/RELEASE.en.md) validates and reuses the same
+tarball for npmjs, GitHub Packages and GitHub Releases.
 
 ---
 
@@ -180,6 +228,12 @@ You may use, modify, and distribute the software, including commercially, provid
 [npm-package]: https://www.npmjs.com/package/@pathbit/agentmodelkit
 [github-releases]: https://github.com/pathbit/AgentModelKit/releases
 [git-download]: https://git-scm.com/install/
+[pnpm-install]: https://pnpm.io/installation
+[yarn-install]: https://yarnpkg.com/getting-started/install
+[pnpm-age]: https://pnpm.io/settings/dependency-resolution#minimumreleaseage
+[pnpm-dlx]: https://pnpm.io/cli/pnx
+[yarn-dlx]: https://yarnpkg.com/cli/dlx
+[yarn-age]: https://yarnpkg.com/configuration/yarnrc#npmMinimalAgeGate
 
 ---
 
