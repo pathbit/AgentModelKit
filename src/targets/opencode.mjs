@@ -9,10 +9,11 @@ const PACKAGES = {
   responses: "@opencode/ai/providers/openai/responses",
   messages: "@opencode/ai/providers/anthropic",
 };
+const KEY_REFERENCE = /^\{(?:env|file):[^}]+\}$/;
 
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-function buildProjectProviders(resolved, { projectKeyRefs, projectUrlRefs }, configPath) {
+function buildProjectProviders(resolved, { projectDefaultKeyRefs, projectKeyRefs, projectUrlRefs }, configPath) {
   const entries = new Map();
   const session = createHash("sha256").update(configPath).digest("hex").slice(0, 32);
   for (const { providerId, groups } of resolved) {
@@ -26,7 +27,9 @@ function buildProjectProviders(resolved, { projectKeyRefs, projectUrlRefs }, con
           throw new Error(`Ambiguous OpenCode provider name: ${name}`);
         }
         const baseURL = projectUrlRefs?.get(providerId) ?? model.baseUrl ?? group.baseUrl;
-        const apiKey = projectKeyRefs?.get(providerId);
+        const apiKey = projectKeyRefs?.has(providerId)
+          ? projectKeyRefs.get(providerId)
+          : projectDefaultKeyRefs?.get(providerId);
         const entry = previous ?? {
           providerId, groupId, baseURL,
           provider: {
@@ -123,7 +126,13 @@ export const opencodeTarget = {
       }
       if (models.size) {
         const settings = { ...current.settings, ...next?.provider.settings };
-        if (next && opts.projectKeyRefs?.get(next.providerId) === null) delete settings.apiKey;
+        if (next) {
+          const previousKey = current.settings.apiKey;
+          const keepReference = !opts.projectKeyRefs?.has(next.providerId) &&
+            old.baseURL === next.baseURL && typeof previousKey === "string" && KEY_REFERENCE.test(previousKey);
+          if (keepReference) settings.apiKey = previousKey;
+          else if (!next.provider.settings.apiKey) delete settings.apiKey;
+        }
         providers.set(name, {
           ...current,
           ...next?.provider,

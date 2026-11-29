@@ -33,7 +33,8 @@ npx --yes @pathbit/agentmodelkit@latest init --providers opencode --tiers payg -
 La vista previa muestra una línea como `[opencode] dry run · … selected model(s)`
 con la ruta `.opencode/opencode.json`. Para aplicar los cambios, quite
 `--dry-run` y ejecute el mismo comando. La CLI indica `updated` o `no changes`.
-El cliente necesita `OPENCODE_API_KEY` para autenticarse en Console.
+Para autenticarse en Console, defina `OPENCODE_API_KEY` en el entorno que
+inicia OpenCode o use una [referencia a un archivo de clave](docs/CLIENTS.es.md#opencode-en-un-proyecto).
 
 Use el siguiente comando para abrir el menú interactivo.
 

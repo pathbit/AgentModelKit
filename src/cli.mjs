@@ -383,7 +383,7 @@ export async function runCli(argv = process.argv.slice(2), env = process.env) {
   const dryRun = Boolean(opts.dryRun || (prune && !opts.apply));
   const config = {
     dryRun, apiKeys: new Map(), vscodeApiKeys: new Map(), projectKeyRefs: new Map(),
-    projectUrlRefs: new Map(), projectDir: opts.projectDir,
+    projectDefaultKeyRefs: new Map(), projectUrlRefs: new Map(), projectDir: opts.projectDir,
   };
   const freeLLM = !prune && providerIds.includes("freellmapi")
     ? await resolveFreeLLMConnection(opts, env, { guided })
@@ -436,7 +436,7 @@ export async function runCli(argv = process.argv.slice(2), env = process.env) {
         continue;
       }
       if (targetIds.includes("opencode") && provider.requiresKey) {
-        config.projectKeyRefs.set(providerId, `{env:${credentialProvider(provider).envVar}}`);
+        config.projectDefaultKeyRefs.set(providerId, `{env:${credentialProvider(provider).envVar}}`);
       }
       if (!required && !keys.has(providerId)) continue;
       const key = await getKey(provider);
@@ -447,10 +447,14 @@ export async function runCli(argv = process.argv.slice(2), env = process.env) {
       if (targetIds.includes("opencode") && configureCredentials && key.source === "prompt" && opts.noSaveKey) {
         throw new Error("Use --key-file or a provider environment variable with --no-save-key for OpenCode.");
       }
-      if (targetIds.includes("opencode") && provider.requiresKey && (opts.keyFile || key.write || key.source === "saved-key")) {
-        const file = path.resolve(opts.keyFile ?? key.keyFilePath);
-        if (file.includes("}")) throw new Error("OpenCode key file paths cannot contain a closing brace.");
-        config.projectKeyRefs.set(providerId, `{file:${file}}`);
+      if (targetIds.includes("opencode") && provider.requiresKey) {
+        let reference = config.projectDefaultKeyRefs.get(providerId);
+        if (opts.keyFile || key.write || key.source === "saved-key") {
+          const file = path.resolve(opts.keyFile ?? key.keyFilePath);
+          if (file.includes("}")) throw new Error("OpenCode key file paths cannot contain a closing brace.");
+          reference = `{file:${file}}`;
+        }
+        config.projectKeyRefs.set(providerId, reference);
       }
     }
   }
