@@ -4,7 +4,9 @@
 
 - [Requisitos do produto](PRD.md)
 - [Experiência no terminal](UX.md)
-- [Instalação e comandos](../README.md)
+- [Início rápido](../README.md#início-rápido)
+- [Versões e formas de executar](../README.md#outras-formas-de-executar)
+- [Como contribuir e testar](../CONTRIBUTING.md)
 - [Clientes e backups](CLIENTS.md)
 - [Providers e acesso](PROVIDERS.md)
 - [Catálogos e curadoria](../data/README.md)

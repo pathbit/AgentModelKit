@@ -6,19 +6,20 @@ El paquete de este proyecto es `@pathbit/agentmodelkit`. Tiene su propio ciclo d
 
 ## Ejecutar el paquete publicado
 
-Use el [paquete público en npmjs](https://www.npmjs.com/package/@pathbit/agentmodelkit) como opción principal. Use `@latest` para recibir la versión estable más reciente o indique el número para ejecutar siempre la misma versión.
+Use el [paquete público en npmjs](https://www.npmjs.com/package/@pathbit/agentmodelkit)
+como opción principal. La [guía de instalación](../README.es.md#otras-formas-de-ejecutar)
+cubre npm, pnpm, Yarn, el tarball de un lanzamiento de GitHub y Git.
+Compruebe la versión en uso con estos comandos.
 
-```bash
-npx --yes @pathbit/agentmodelkit@latest opencode
-npx --yes @pathbit/agentmodelkit@0.0.3 opencode vscode copilot
-npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz freellmapi
+```console
+npx --yes @pathbit/agentmodelkit@latest --version
+npx --yes @pathbit/agentmodelkit@0.0.3 --version
+npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz --version
 ```
 
-En npm 11 o anterior, omita `--allow-remote=root` del comando del archivo.
+Con npm 11 o anterior, omita `--allow-remote=root` del comando del tarball.
 
-El comando con la URL de GitHub usa el tarball público adjunto al lanzamiento. Para usar `@latest` o una versión exacta desde GitHub Packages, defina `@pathbit:registry=https://npm.pkg.github.com` en el entorno npm donde ejecutará el comando y configure la autenticación. [Autenticación en GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages).
-
-Para ejecutar el código de `main` con Git, consulte [Otras formas de ejecutar](../README.es.md#otras-formas-de-ejecutar).
+GitHub Packages es una opción con autenticación. Para usar `@latest` o una versión exacta desde GitHub Packages, defina `@pathbit:registry=https://npm.pkg.github.com` en el entorno npm donde ejecutará el comando y configure la autenticación. [Autenticación en GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages).
 
 ## Antes de publicar
 

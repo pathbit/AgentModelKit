@@ -3,30 +3,52 @@
 [English](README.en.md) · [Español](README.es.md) · [Documentação](docs/README.md) · [Exemplos](examples/README.md)
 · [Pacote no npmjs][npm-package] · [Versões no GitHub][github-releases]
 
-O AgentModelKit configura providers e modelos de IA no **OpenCode**, no **VS Code** e no **GitHub Copilot CLI**. O CLI roda no Windows, macOS e Linux, aceita parâmetros para automação e oferece um seletor no terminal. O projeto é mantido pela PathBit junto com o [AgentDevKit](https://github.com/pathbit/AgentDevKit).
+O AgentModelKit configura providers e modelos de IA no **OpenCode**, no **VS Code** e no **GitHub Copilot CLI**. A CLI roda no Windows, macOS e Linux, aceita parâmetros para automação e oferece um seletor no terminal. O projeto é mantido pela PathBit junto com o [AgentDevKit](https://github.com/pathbit/AgentDevKit).
 
 A ajuda e as mensagens da CLI são exibidas em inglês.
 
 ## Pré-requisitos
 
-**Obrigatório.** Instale o [Node.js](https://nodejs.org/pt/download) para executar o AgentModelKit. A versão mínima é a 18. Use uma versão LTS atual sempre que possível. A distribuição do Node.js já inclui `npm` e `npx`. Confira com `node -v` e `npx --version`.
+Instale o [Node.js 18 ou posterior](https://nodejs.org/pt/download). Prefira
+uma versão LTS com suporte. A distribuição oficial inclui npm e npx.
+Confira com `node --version` e `npm --version`. Se preferir `dlx`, instale
+[pnpm][pnpm-install] ou [Yarn moderno][yarn-install].
 
-Para **usar** os modelos, você também precisa ter o cliente escolhido disponível. O FreeLLMAPI precisa estar rodando se for seu provider. Uma conta ou chave pode ser exigida pelo provider. A CLI gera a configuração mesmo que o cliente ainda esteja ausente.
-
-Git é necessário para executar direto do código no GitHub. [Baixar Git][git-download]
+Para usar os modelos, instale o cliente escolhido e configure a credencial
+exigida pelo provider. Se escolher FreeLLMAPI, use uma instância em execução.
+O [Git][git-download] é necessário para executar por uma URL Git ou
+clonar o repositório.
 
 ## Início rápido
 
-Abra um terminal na pasta do projeto. O npmjs é o caminho principal. Use `@latest` para receber a versão estável mais recente. Informe o número para executar sempre a mesma versão.
+Na pasta do projeto, execute pelo [npmjs][npm-package], sem login.
+Confira a versão e visualize a configuração de OpenCode Console (PAYG)
+com os modelos do catálogo local do AgentModelKit.
+
+```console
+npx --yes @pathbit/agentmodelkit@latest --version
+npx --yes @pathbit/agentmodelkit@latest init --providers opencode --tiers payg --targets opencode --yes --dry-run
+```
+
+A prévia mostra uma linha como `[opencode] dry run · … selected model(s)`
+com o caminho `.opencode/opencode.json`. Para aplicar, retire `--dry-run` e
+execute o mesmo comando. A CLI informa `updated` ou `no changes`. Seu cliente
+precisa de `OPENCODE_API_KEY` para a autenticação do Console.
+
+Para usar o menu interativo, rode o comando abaixo.
 
 ```console
 npx --yes @pathbit/agentmodelkit@latest opencode
-npx --yes @pathbit/agentmodelkit@0.0.3 opencode vscode copilot
 ```
 
-Use **↑↓** para navegar, **Espaço** para marcar cada cliente e **Enter** para confirmar a seleção. Pressione **A** para marcar todos ou limpar a seleção. O assistente pede o plano ou a conexão e o token quando necessário.
+Use **↑↓** para navegar, **Espaço** para marcar clientes, **A** para
+marcar todos ou limpar a seleção e **Enter** para confirmar. O assistente
+pede também o plano ou a conexão e, quando necessário, a chave.
 
-Para configurar o OpenCode em outra pasta, acrescente `--project-dir <pasta>`.
+Para usar outra pasta no OpenCode, passe `--project-dir <pasta>`. Confira
+os caminhos e a quantidade de modelos em cada cliente com
+`npx --yes @pathbit/agentmodelkit@latest doctor`. Para verificar a autenticação, selecione um modelo no cliente, envie
+uma mensagem e confirme que recebeu uma resposta.
 
 | Quero… | Opção rápida |
 | --- | --- |
@@ -39,31 +61,55 @@ Para configurar o OpenCode em outra pasta, acrescente `--project-dir <pasta>`.
 
 ## Outras formas de executar
 
-No npm 12 ou posterior, os comandos abaixo habilitam apenas a origem
-informada. No npm 11 ou anterior, use o mesmo comando sem a opção
-`--allow-remote=root` ou `--allow-git=root`. [Opções oficiais do npm][npm-source-options].
+Use um dos gerenciadores abaixo para executar o pacote do npmjs.
+`@latest` pede a versão marcada como mais recente no npmjs. Fixe o número
+para repetir a mesma configuração em automações.
 
-### Pelo GitHub Release
+| Gerenciador | Última release estável | Versão fixa |
+| --- | --- | --- |
+| npm | `npx --yes @pathbit/agentmodelkit@latest --version` | `npx --yes @pathbit/agentmodelkit@0.0.3 --version` |
+| pnpm | `pnpm dlx @pathbit/agentmodelkit@latest --version` | `pnpm dlx @pathbit/agentmodelkit@0.0.3 --version` |
+| Yarn | `yarn dlx @pathbit/agentmodelkit@latest --version` | `yarn dlx @pathbit/agentmodelkit@0.0.3 --version` |
+
+Depois de conferir a versão, troque `--version` por `init` e as opções do
+início rápido.
+Veja as referências do [pnpm][pnpm-dlx] e do [Yarn moderno][yarn-dlx].
+
+Se pnpm ou Yarn aplicar um intervalo mínimo desde a publicação,
+`@latest` pode resolver para uma versão anterior. Confira a saída de
+`--version`. Para uma versão recém-publicada, aguarde até ela ficar disponível
+ou use o fluxo com `npx`. Uma versão fixa também pode ser recusada
+enquanto estiver sujeita ao intervalo mínimo.
+[Política do pnpm][pnpm-age] · [Política do Yarn][yarn-age]
+
+### Alternativas opcionais do GitHub
+
+O tarball de um GitHub Release e a branch `main` também podem ser usados.
+O npm 12 ou posterior exige liberação para essas origens. No npm 11 ou
+anterior, omita `--allow-remote=root` ou `--allow-git=root`.
+[Opções oficiais do npm][npm-source-options].
+
+#### Pelo GitHub Release
 
 Use o arquivo `.tgz` de uma versão publicada. Node.js e o `npx` que vem com ele bastam.
 
 ```console
-npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz opencode
+npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz --version
 ```
 
-### Direto do código no GitHub
+#### Direto do código no GitHub
 
 Com [Git instalado][git-download], execute a versão em desenvolvimento da branch `main`.
 
 ```console
-npx --yes --allow-git=root "git+https://github.com/pathbit/AgentModelKit.git#main" opencode
+npx --yes --allow-git=root "git+https://github.com/pathbit/AgentModelKit.git#main" --version
 ```
 
 ## Uso direto e automação
 
 O `npx` baixa o pacote no cache do npm e executa a CLI. O comando configura os arquivos dos clientes e não instala editores, extensões, providers, runtimes ou modelos. Uma operação `--dry-run` não grava configuração, credenciais nem backups.
 
-Para usar os exemplos pelo GitHub, substitua `@pathbit/agentmodelkit` pelo tarball ou pela URL Git mostrados em [Outras formas de executar](#outras-formas-de-executar).
+Para usar os exemplos pelo GitHub, troque o prefixo `npx --yes @pathbit/agentmodelkit` pelo comando da origem escolhida até a URL, nas [outras formas de executar](#outras-formas-de-executar). Preserve as opções do npm indicadas para sua versão e acrescente os argumentos do exemplo após a URL.
 
 ```bash
 # Configura o OpenCode no VS Code e no Copilot CLI.
@@ -138,10 +184,13 @@ Os catálogos acompanham o pacote em `data/`. `catalog update` atualiza um cache
 npm run check
 npm test
 npm run test:package
-npm run catalog:update -- --dry-run
 ```
 
-A `main` recebe as mudanças revisadas. A tag de release exige a aprovação do mantenedor após os testes. O [processo de publicação](docs/RELEASE.md) valida a tag, testa o pacote e usa o mesmo tarball no npmjs, no GitHub Packages e no GitHub Release.
+O [guia de contribuição](CONTRIBUTING.md) explica como testar o checkout
+sem executar uma instalação de dependências. A `main` recebe as mudanças
+revisadas. O mantenedor aprova a tag após os testes. O
+[processo de publicação](docs/RELEASE.md) valida e reaproveita o mesmo
+tarball no npmjs, GitHub Packages e GitHub Release.
 
 ---
 
@@ -163,12 +212,16 @@ O guia também cobre atualização e diagnóstico. [Início rápido do AgentDevK
 
 ---
 
+<a id="contribuição-e-proteção-da-branch"></a>
+
 ## Contributing and Branch Protection
 
 - Envie o pull request do seu fork para `main` e confira os testes da CI antes de pedir revisão.
 - Consulte o [guia de contribuição](CONTRIBUTING.md). Para bugs ou pedidos de suporte a novos providers, abra uma [issue](https://github.com/pathbit/AgentModelKit/issues).
 
 ---
+
+<a id="-licença"></a>
 
 ## 📄 License
 
@@ -180,6 +233,12 @@ A licença permite usar, modificar e distribuir o software, inclusive para fins 
 [npm-package]: https://www.npmjs.com/package/@pathbit/agentmodelkit
 [github-releases]: https://github.com/pathbit/AgentModelKit/releases
 [git-download]: https://git-scm.com/install/
+[pnpm-install]: https://pnpm.io/installation
+[yarn-install]: https://yarnpkg.com/getting-started/install
+[pnpm-age]: https://pnpm.io/settings/dependency-resolution#minimumreleaseage
+[pnpm-dlx]: https://pnpm.io/cli/pnx
+[yarn-dlx]: https://yarnpkg.com/cli/dlx
+[yarn-age]: https://yarnpkg.com/configuration/yarnrc#npmMinimalAgeGate
 
 ---
 

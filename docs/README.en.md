@@ -4,7 +4,9 @@
 
 - [Product requirements](PRD.en.md)
 - [Terminal experience](UX.en.md)
-- [Setup and commands](../README.en.md)
+- [Quick start](../README.en.md#quick-start)
+- [Versions and ways to run](../README.en.md#other-ways-to-run)
+- [Contributing and testing](../CONTRIBUTING.en.md)
 - [Clients and backups](CLIENTS.en.md)
 - [Providers and access](PROVIDERS.en.md)
 - [Catalogs and editorial selection](../data/README.en.md)
