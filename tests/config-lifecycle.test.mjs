@@ -230,6 +230,71 @@ test("OpenCode project setup preserves manual models and uses credential referen
   assert.equal(result[0].changed, false);
 });
 
+test("OpenCode reapplies the same endpoint without replacing an existing key reference", async (t) => {
+  const { root, env } = profiles(t);
+  const keyFile = path.join(root, "fixture {private.key");
+  fs.writeFileSync(keyFile, "fixture-key\n");
+  const args = ["--project-dir", root, "--models", "glm-5.3", "--yes"];
+  const init = ["init", "--providers", "opencode", ...args];
+  const configFile = path.join(root, ".opencode", "opencode.json");
+  const keyRef = () => Object.values(read(configFile).providers)[0].settings.apiKey;
+  await runCli([...init, "--key-file", keyFile, "--no-save-key"], env);
+  assert.equal(keyRef(), `{file:${keyFile}}`);
+
+  const before = fs.readFileSync(configFile);
+  const [retry] = await runCli(init, env);
+  assert.equal(retry.changed, false);
+  assert.deepEqual(fs.readFileSync(configFile), before);
+  assert.equal(fs.existsSync(configFile + ".bak"), false);
+  assert.equal(fs.existsSync(env.COPILOT_HOME), false);
+
+  await runCli(["opencode", ...args, "--no-save-key"], { ...env, OPENCODE_API_KEY: "alternate-fixture" });
+  assert.equal(keyRef(), "{env:OPENCODE_API_KEY}");
+});
+
+test("OpenCode does not keep the previous key reference when the endpoint changes", async (t) => {
+  const { root, env } = profiles(t);
+  const keyFile = path.join(root, "fixture.key");
+  const manifest = path.join(root, "provider.json");
+  fs.writeFileSync(keyFile, "fixture-key\n");
+  const endpoint = (port, requiresKey = true) => write(manifest, {
+    id: "custom-project", baseUrl: `http://127.0.0.1:${port}/v1`, requiresKey,
+    models: [{ id: "fixture", maxInputTokens: 1024, maxOutputTokens: 128 }],
+  });
+  const args = ["add", "--project-dir", root, "--provider-file", manifest, "--yes"];
+  const settings = () => read(path.join(root, ".opencode", "opencode.json")).providers["agentmodelkit-custom-project"].settings;
+  endpoint(3001);
+  await runCli([...args, "--key-file", keyFile, "--no-save-key"], env);
+  assert.equal(settings().apiKey, `{file:${keyFile}}`);
+
+  endpoint(3002);
+  await runCli(args, env);
+  assert.deepEqual(settings(), { baseURL: "http://127.0.0.1:3002/v1", apiKey: "{env:CUSTOM_PROJECT_API_KEY}" });
+
+  endpoint(3003, false);
+  await runCli(args, env);
+  assert.deepEqual(settings(), { baseURL: "http://127.0.0.1:3003/v1" });
+});
+
+test("OpenCode preserves custom environment references and replaces literal keys in managed providers", async (t) => {
+  const { root, env } = profiles(t);
+  const args = ["init", "--providers", "opencode", "--project-dir", root, "--models", "glm-5.3", "--yes"];
+  const configFile = path.join(root, ".opencode", "opencode.json");
+  await runCli(args, env);
+  const config = read(configFile);
+  const settings = Object.values(config.providers)[0].settings;
+
+  settings.apiKey = "{env:TEAM_OPENCODE_KEY}";
+  write(configFile, config);
+  const [retry] = await runCli(args, env);
+  assert.equal(retry.changed, false);
+
+  settings.apiKey = "fixture-literal-key";
+  write(configFile, config);
+  await runCli(args, env);
+  assert.equal(Object.values(read(configFile).providers)[0].settings.apiKey, "{env:OPENCODE_API_KEY}");
+});
+
 test("OpenCode pruning updates the project without touching its direct JSONC configuration", async (t) => {
   const { root, env } = profiles(t);
   let ids = ["keep", "old"];

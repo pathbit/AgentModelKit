@@ -6,7 +6,10 @@
 
 Use `--targets opencode` or check **OpenCode (current project)** with **Space** in the wizard. Run from the project directory or pass `--project-dir`. AgentModelKit writes `.opencode/opencode.json` for **OpenCode 2** and records the managed models in `.opencode/agentmodelkit-models.json`. The direct `opencode.json(c)` remains available for your settings.
 
-Set a provider environment variable such as `FREELLMAPI_API_KEY` or pass `--key-file <file> --no-save-key` to reference an existing file. Open the project in the client and choose models in `/models`. [OpenCode project configuration](https://opencode.ai/docs/config/#locations).
+Set the provider variable in the environment that launches OpenCode. Use `OPENCODE_API_KEY` for Console or `FREELLMAPI_API_KEY` for FreeLLMAPI. To use an existing key file, pass `--key-file <file> --no-save-key`. Open the project in the client and choose models in `/models`. [OpenCode project configuration](https://opencode.ai/docs/config/#locations).
+
+On the `main` branch, reapplying `init` or `add` against the same endpoint preserves the existing key reference when the run uses the default OpenCode reference. Pass `--key-file` again to change the file.
+
 With a [FreeLLMAPI agent URL](PROVIDERS.en.md#freellmapi), OpenCode reads the URL from a private file outside the project. VS Code and Copilot CLI use the URL in their profile files without a separate key.
 
 ## GitHub Copilot CLI
