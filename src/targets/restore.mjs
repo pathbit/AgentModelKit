@@ -168,7 +168,9 @@ function planProfileRestore(choice) {
     }
     const mode = entry.before.mode ?? 0o600;
     if (!matchesState(file, entry.before)) {
-      writes.push(watchedWrite({ ...file, next: content, changed: true, skipBackup: true }, file, mode));
+      writes.push(watchedWrite({
+        ...file, next: content, changed: true, skipBackup: true, createOnly: file.content === null,
+      }, file, mode));
       actions.push({ path: file.path, action: content === null ? "remove" : "restore", backup: entry.backup });
     } else {
       reads.push(watchedWrite({ ...file, changed: false }, file, file.mode));
@@ -271,7 +273,9 @@ function restoreCopy({ file, backup, client }, apply) {
   if (apply && changed) commitWrites([
     watchedWrite({ ...source, changed: false }, source, source.mode),
     ...(manual ? [watchedWrite({ ...manual.snapshot, changed: false }, manual.snapshot, manual.snapshot.mode)] : []),
-    watchedWrite({ ...original, next: source.content, changed: true, skipBackup: true }, original, mode),
+    watchedWrite({
+      ...original, next: source.content, changed: true, skipBackup: true, createOnly: original.content === null,
+    }, original, mode),
   ]);
   return { client, actions, dryRun: !apply, alreadyRestored: !actions.length };
 }

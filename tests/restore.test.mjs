@@ -163,7 +163,7 @@ test("manual backup publication keeps concurrent destinations intact", async (t)
       return link(staged, destination);
     };
     try {
-      await assert.rejects(runCli(["backup", file, "--apply"], env), /Backup destination already exists/);
+      await assert.rejects(runCli(["backup", file, "--apply"], env), /Destination already exists/);
     } finally {
       fs.linkSync = link;
     }
