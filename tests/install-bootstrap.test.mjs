@@ -45,7 +45,9 @@ function launch(script, args, cwd, env) {
 
 function verify(res, cwd, argv, status = 0) {
   assert.equal(res.status, status, res.error?.message || res.stderr || res.stdout);
-  assert.deepEqual(JSON.parse(res.stdout.trim()), { cwd, argv });
+  const invocation = JSON.parse(res.stdout.trim());
+  assert.equal(fs.realpathSync.native(invocation.cwd), fs.realpathSync.native(cwd));
+  assert.deepEqual(invocation.argv, argv);
 }
 
 test("bootstrap uses the adjacent checkout and preserves the workspace, arguments and exit code", { skip: windows }, (t) => {
