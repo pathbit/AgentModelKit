@@ -5,14 +5,17 @@
 
 O AgentModelKit configura providers e modelos de IA no **OpenCode**, no **VS Code** e no **GitHub Copilot CLI**. A CLI roda no Windows, macOS e Linux, aceita parâmetros para automação e oferece um seletor no terminal. O projeto é mantido pela PathBit junto com o [AgentDevKit](https://github.com/pathbit/AgentDevKit).
 
+O guia também cobre a configuração nativa dos modelos no **Codex CLI** e
+no **Claude Code**. [Configuração dos cinco clientes](docs/CLIENTS.md).
+
 A ajuda e as mensagens da CLI são exibidas em inglês.
 
 ## Pré-requisitos
 
-Instale o [Node.js 18 ou posterior](https://nodejs.org/pt/download). Prefira
-uma versão LTS com suporte. A distribuição oficial inclui npm e npx.
-Confira com `node --version` e `npm --version`. Se preferir `dlx`, instale
-[pnpm][pnpm-install] ou [Yarn moderno][yarn-install].
+O instalador abaixo prepara o Node.js e o npm quando necessário. Para
+executar diretamente pelo npm, use [Node.js 18 ou posterior](https://nodejs.org/pt/download),
+de preferência uma versão LTS com suporte. A distribuição oficial inclui npm e npx.
+Se preferir `dlx`, use [pnpm][pnpm-install] ou [Yarn moderno][yarn-install].
 
 Para usar os modelos, instale o cliente escolhido e configure a credencial
 exigida pelo provider. Se escolher FreeLLMAPI, use uma instância em execução.
@@ -20,6 +23,35 @@ O [Git][git-download] é necessário para executar por uma URL Git ou
 clonar o repositório.
 
 ## Início rápido
+
+### Instalar a partir do GitHub
+
+Na pasta do seu projeto, baixe e execute o script do seu sistema.
+O instalador reaproveita um Node.js compatível com npm. Quando falta,
+baixa uma distribuição oficial LTS para o cache do usuário e verifica
+a integridade antes de usar. O menu abre no terminal interativo.
+
+**macOS e Linux**
+
+```sh
+curl -fL -o install.sh https://raw.githubusercontent.com/pathbit/AgentModelKit/main/install.sh
+bash install.sh
+```
+
+**Windows PowerShell**
+
+```powershell
+Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/pathbit/AgentModelKit/main/install.ps1 -OutFile install.ps1
+Unblock-File -LiteralPath .\install.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1
+```
+
+O fluxo usa Bash e curl ou wget no macOS e Linux e PowerShell no
+Windows. Em um clone, execute o script que já está na raiz.
+Para voltar à configuração anterior mais tarde, use
+`bash install.sh restore` ou `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 restore`.
+
+### Usar o npm
 
 Na pasta do projeto, execute pelo [npmjs][npm-package], sem login.
 Confira a versão e visualize a configuração de OpenCode Console (PAYG)
@@ -58,6 +90,7 @@ uma mensagem e confirme que recebeu uma resposta.
 | Carregar modelos recomendados | Acrescente `--powerful`. |
 | Atualizar o catálogo | Use `catalog update`. |
 | Conferir e remover modelos ausentes | Execute `prune --providers <id>` e acrescente `--apply` para aplicar. |
+| Voltar à configuração anterior | Execute `restore`. Passe o caminho de uma cópia apenas para escolher outra versão. [Restauração dos arquivos](docs/CLIENTS.md#backups-e-simulação). |
 | Ver os arquivos e clientes detectados | Execute `doctor`. |
 
 ## Outras formas de executar
@@ -144,7 +177,7 @@ npx --yes @pathbit/agentmodelkit prune --providers opencode --apply
 npx --yes @pathbit/agentmodelkit prune --url 'https://llm.example.com/v1/t/EXAMPLE_TOKEN'
 ```
 
-Cada gravação que substitui um arquivo existente preserva os bytes anteriores em um backup `.bak` exclusivo. O comando informa os caminhos dos backups. Se um JSON de configuração estiver inválido, a operação é interrompida antes de escrever qualquer cliente.
+Cada gravação que substitui um arquivo existente preserva os bytes anteriores em uma cópia com sufixo `-pbai4devs.bak`, na mesma pasta. O comando informa os caminhos dos backups. Se um JSON de configuração estiver inválido, a operação é interrompida antes de escrever qualquer cliente.
 
 ## Providers e catálogos
 
@@ -186,6 +219,12 @@ npm run check
 npm test
 npm run test:package
 ```
+
+Em macOS com os clientes instalados, rode `npm run test:gateways`
+para incluir os testes de inferência com um gateway local sintético.
+Eles cobrem o Custom Endpoint do VS Code Desktop, os motores do Codex
+e do OpenCode, o protocolo do Claude Code e um provedor externo do
+MiMo Code CLI. Os testes usam perfis descartáveis e chaves fictícias.
 
 O [guia de contribuição](CONTRIBUTING.md) explica como testar o checkout
 sem executar uma instalação de dependências. A `main` recebe as mudanças

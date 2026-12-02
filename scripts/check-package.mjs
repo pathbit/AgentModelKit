@@ -119,12 +119,20 @@ try {
   assert.match(openCodeProviderOutput, /\[vscode\] updated/);
   assert.match(openCodeProviderOutput, /\[copilot-cli\] updated/);
   assert.doesNotMatch(openCodeProviderOutput, /\[opencode\]/);
+  const previousConfig = fs.readFileSync(env.COPILOT_PROVIDERS_CONFIG);
   const freeLLMProviderOutput = npmCommand(
     "agentmodelkit", "freellmapi", "copilot", "--connection", "local", "--url", "http://127.0.0.1:3001/v1",
     "--key-file", fixtureKey, "--yes",
   );
   assert.match(freeLLMProviderOutput, /\[copilot-cli\] updated/);
   assert.doesNotMatch(openCodeProviderOutput + freeLLMProviderOutput, /package-fixture-key/);
+  const currentConfig = fs.readFileSync(env.COPILOT_PROVIDERS_CONFIG);
+  assert.notDeepEqual(currentConfig, previousConfig);
+  assert.match(npmCommand("agentmodelkit", "restore", "copilot", "--dry-run"), /Restore preview/);
+  assert.deepEqual(fs.readFileSync(env.COPILOT_PROVIDERS_CONFIG), currentConfig);
+  assert.match(npmCommand("agentmodelkit", "restore", "copilot"), /Configuration restored/);
+  assert.deepEqual(fs.readFileSync(env.COPILOT_PROVIDERS_CONFIG), previousConfig);
+  assert.match(npmCommand("amk", "restore", "copilot"), /already restored/);
   assert.deepEqual(fs.readdirSync(cwd), [".opencode"]);
   if (process.env.AGENTMODELKIT_ARTIFACT_DIR) {
     const dir = path.resolve(process.env.AGENTMODELKIT_ARTIFACT_DIR);

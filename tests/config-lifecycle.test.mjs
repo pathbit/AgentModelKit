@@ -38,6 +38,31 @@ function setupArgs(...suffix) {
   return ["add", "--targets", "vscode,copilot-cli", "-p", "opencode", "--tiers", "payg", "--key", "fixture", "--yes", ...suffix];
 }
 
+test("backup copies an explicit MiMo config without changing the file or its first backup", async (t) => {
+  const { root, env } = profiles(t);
+  const file = path.join(fs.realpathSync.native(root), "mimocode.jsonc");
+  const first = file + "-pbai4devs.bak";
+  const original = Buffer.from('{\r\n  // MiMo uses JSONC\r\n  "model": "example/original",\r\n}\r\n');
+  fs.writeFileSync(file, original);
+
+  await assert.rejects(runCli(["backup", first, "--apply"], env), /Configuration file not found/);
+  await assert.rejects(runCli(["backup", file, "--apply", "--dry-run"], env), /Use backup/);
+  assert.equal((await runCli(["backup", file], env)).backupPath, null);
+  assert.equal(fs.existsSync(first), false);
+  assert.equal((await runCli(["backup", file, "--apply"], env)).backupPath, first);
+  assert.deepEqual(fs.readFileSync(first), original);
+  assert.deepEqual(fs.readFileSync(file), original);
+  if (process.platform !== "win32") assert.equal(fs.statSync(first).mode & 0o077, 0);
+
+  const edited = Buffer.from('{"model":"example/updated"}\n');
+  fs.writeFileSync(file, edited);
+  const next = (await runCli(["backup", file, "--apply"], env)).backupPath;
+  assert.match(path.basename(next), /^mimocode\.jsonc\.[0-9a-f-]{36}-pbai4devs\.bak$/);
+  assert.deepEqual(fs.readFileSync(next), edited);
+  assert.deepEqual(fs.readFileSync(file), edited);
+  assert.deepEqual(fs.readFileSync(first), original);
+});
+
 test("incremental add, replacement, default model, backups and no-op retry", async (t) => {
   const { env, vs, cp, settings } = profiles(t);
   await runCli(setupArgs("--models", "glm-5.3"), env);
@@ -47,8 +72,8 @@ test("incremental add, replacement, default model, backups and no-op retry", asy
   const firstVs = fs.readFileSync(vs);
   const firstCp = fs.readFileSync(cp);
   await runCli(setupArgs("--models", "gpt-6.2-sol", "--default-model", "gpt-6.2-sol"), env);
-  assert.deepEqual(fs.readFileSync(vs + ".bak"), firstVs);
-  assert.deepEqual(fs.readFileSync(cp + ".bak"), firstCp);
+  assert.deepEqual(fs.readFileSync(vs + "-pbai4devs.bak"), firstVs);
+  assert.deepEqual(fs.readFileSync(cp + "-pbai4devs.bak"), firstCp);
   assert.deepEqual(read(vs)[0].models.map(({ id }) => id), ["glm-5.3", "gpt-6.2-sol"]);
   assert.equal(read(vs)[0].apiKey, "${input:chat.lm.secret.from-ui}");
   assert.deepEqual(read(cp).models.map(({ id }) => id), ["glm-5.3", "gpt-6.2-sol"]);
@@ -61,7 +86,8 @@ test("incremental add, replacement, default model, backups and no-op retry", asy
 
   const replaced = await runCli(setupArgs("--replace", "--models", "glm-5.3"), env);
   assert.ok(replaced.every(({ removed }) => removed.some((item) => item.endsWith("/gpt-6.2-sol"))));
-  assert.deepEqual(fs.readFileSync(cp + ".bak"), firstCp);
+  assert.deepEqual(fs.readFileSync(cp + "-pbai4devs.bak"), firstCp);
+  assert.match(path.basename(replaced[1].backupPath), /^providers\.json\.[0-9a-f-]{36}-pbai4devs\.bak$/);
   assert.deepEqual(fs.readFileSync(replaced[1].backupPath), bytesBefore);
   assert.deepEqual(read(settings), {});
 });
@@ -100,8 +126,8 @@ test("preflight failures preserve both clients and any existing key", async (t) 
   await assert.rejects(runCli(alternative, env), /Invalid JSON/);
   assert.deepEqual(fs.readFileSync(vs), vsBefore);
   assert.deepEqual(fs.readFileSync(key), keyBefore);
-  assert.equal(fs.existsSync(vs + ".bak"), false);
-  assert.equal(fs.existsSync(key + ".bak"), false);
+  assert.equal(fs.existsSync(vs + "-pbai4devs.bak"), false);
+  assert.equal(fs.existsSync(key + "-pbai4devs.bak"), false);
   assert.equal(fs.readFileSync(cp, "utf8"), "[bad JSON");
   await assert.rejects(runCli(["add", "-p", "opencode", "--tiers", "free", "--yes"], env), /restricted/);
   await assert.rejects(runCli(["add", "--key"], env), /Provide a value/);
@@ -149,8 +175,8 @@ test("prune FreeLLMAPI uses full availability and preserves manual rows and exha
   }
   mode = "current";
   await runCli(["prune", ...args, "--apply"], env);
-  assert.deepEqual(fs.readFileSync(vs + ".bak"), beforeVs);
-  assert.deepEqual(fs.readFileSync(cp + ".bak"), beforeCp);
+  assert.deepEqual(fs.readFileSync(vs + "-pbai4devs.bak"), beforeVs);
+  assert.deepEqual(fs.readFileSync(cp + "-pbai4devs.bak"), beforeCp);
   assert.deepEqual(read(vs)[0].models.map(({ id }) => id), ["auto", "vendor/exhausted", "manual"]);
   assert.deepEqual(read(cp).models.map(({ id }) => id), ["auto", "vendor/exhausted", "manual"]);
 });
@@ -191,7 +217,7 @@ test("writes reject stale snapshots and active per-file locks before applying an
   assert.throws(() => commitWrites(plans), /File changed/);
   assert.deepEqual(read(a), { keep: 1 });
   assert.deepEqual(read(b), { external: 2 });
-  assert.equal(fs.existsSync(a + ".bak"), false);
+  assert.equal(fs.existsSync(a + "-pbai4devs.bak"), false);
 });
 
 test("cache refresh refuses unsigned FreeLLMAPI and incomplete OpenCode payloads", async (t) => {
@@ -223,7 +249,7 @@ test("OpenCode project setup preserves manual models and uses credential referen
   assert.deepEqual(Object.keys(router.models), ["auto"]);
   assert.deepEqual(config.providers.manual, manual);
   assert.equal(config.model, "manual/custom");
-  assert.equal(read(configFile + ".bak").model, "manual/custom");
+  assert.equal(read(configFile + "-pbai4devs.bak").model, "manual/custom");
   assert.equal(fs.existsSync(env.COPILOT_HOME), false);
   assert.equal(fs.existsSync(env.VSCODE_USER_DIR), false);
   const result = await runCli(["add", ...args, "--yes"], env);
@@ -245,7 +271,7 @@ test("OpenCode reapplies the same endpoint without replacing an existing key ref
   const [retry] = await runCli(init, env);
   assert.equal(retry.changed, false);
   assert.deepEqual(fs.readFileSync(configFile), before);
-  assert.equal(fs.existsSync(configFile + ".bak"), false);
+  assert.equal(fs.existsSync(configFile + "-pbai4devs.bak"), false);
   assert.equal(fs.existsSync(env.COPILOT_HOME), false);
 
   await runCli(["opencode", ...args, "--no-save-key"], { ...env, OPENCODE_API_KEY: "alternate-fixture" });
