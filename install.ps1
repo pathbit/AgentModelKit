@@ -21,6 +21,27 @@ function Receive-File([string] $Url, [string] $OutputPath) {
     }
 }
 
+function Get-Sha256([string] $File) {
+    $stream = [IO.File]::OpenRead($File)
+    try {
+        $sha256 = [Security.Cryptography.SHA256]::Create()
+        try {
+            return [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
+        } finally {
+            $sha256.Dispose()
+        }
+    } finally {
+        $stream.Dispose()
+    }
+}
+
+function Expand-Zip([string] $Archive, [string] $Directory) {
+    if ($PSVersionTable.PSVersion.Major -le 5) {
+        Add-Type -AssemblyName 'System.IO.Compression.FileSystem'
+    }
+    [IO.Compression.ZipFile]::ExtractToDirectory($Archive, $Directory)
+}
+
 function Test-KitSource([string] $Directory) {
     return (Test-Path -LiteralPath (Join-Path $Directory 'src/agentmodelkit.mjs') -PathType Leaf) -and
         (Test-Path -LiteralPath (Join-Path $Directory 'package.json') -PathType Leaf)
@@ -85,10 +106,10 @@ try {
             $archive = Join-Path $runtimeStage 'node.zip'
             [Console]::Error.WriteLine("AgentModelKit: downloading Node.js $nodeVersion LTS and npm for $platform.")
             Receive-File "https://nodejs.org/dist/v$nodeVersion/$asset.zip" $archive
-            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
+            if ((Get-Sha256 $archive) -ne $expected) {
                 throw 'Node.js archive SHA-256 did not match. It was not extracted.'
             }
-            Expand-Archive -LiteralPath $archive -DestinationPath $runtimeStage
+            Expand-Zip $archive $runtimeStage
             $extracted = Join-Path $runtimeStage $asset
             if (-not (Test-Path -LiteralPath (Join-Path $extracted 'node.exe') -PathType Leaf) -or
                 -not (Test-Path -LiteralPath (Join-Path $extracted 'node_modules/npm/bin/npm-cli.js') -PathType Leaf)) {
@@ -118,7 +139,7 @@ try {
         [Console]::Error.WriteLine('AgentModelKit: downloading PathBit source from GitHub (main).')
         Receive-File $sourceUrl $archive
         $expanded = Join-Path $sourceStage 'repository'
-        Expand-Archive -LiteralPath $archive -DestinationPath $expanded
+        Expand-Zip $archive $expanded
         $kit = Join-Path $expanded 'AgentModelKit-main'
         if (-not (Test-KitSource $kit)) { throw 'The downloaded archive did not contain AgentModelKit.' }
     }
