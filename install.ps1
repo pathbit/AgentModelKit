@@ -58,7 +58,7 @@ try {
     $npm = Get-Command 'npm.cmd' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     $nodeExe = $null
     if ($node -and $npm) {
-        & $node.Source -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)' 2>$null
+        & $node.Source -e 'process.exit(parseInt(process.versions.node,10) < 18 ? 1 : 0)' 2>$null
         if ($LASTEXITCODE -eq 0) {
             & $npm.Source --version *> $null
             if ($LASTEXITCODE -eq 0) { $nodeExe = $node.Source }

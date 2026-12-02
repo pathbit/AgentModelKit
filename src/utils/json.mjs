@@ -319,7 +319,7 @@ export function commitWrites(plans) {
           fs.linkSync(temp, target);
         } catch (error) {
           if (error.code !== "EEXIST") throw error;
-          throw new Error(`Backup destination already exists: ${plan.path}. Run again.`, { cause: error });
+          throw new Error(`Destination already exists: ${plan.path}. Run again.`, { cause: error });
         }
       } else {
         fs.renameSync(temp, target);
