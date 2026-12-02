@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { getProvider, listProviders } from "./providers/index.mjs";
 import {
   detectFreeLLMApiBaseUrl, fetchFreeLLMModelRows, freeLLMProjectUrlFile, isFreeLLMTokenUrl, remoteFreeLLMCredentials,
@@ -11,9 +12,10 @@ import { OPEN_CODE_GROUPS, fetchOpenCodeDirectory } from "./catalogs/opencode.mj
 import { getCatalogDir, loadCatalog, refreshCatalogs } from "./catalogs/index.mjs";
 import { listTargets, normalizeTargets, TARGETS } from "./targets/index.mjs";
 import { describeApply } from "./targets/config.mjs";
+import { restoreConfiguration, rollbackVSCodeWithHistory, withRestoreHistory } from "./targets/restore.mjs";
 import { planKeyFile, readSavedKey, resolveProviderApiKey } from "./keys.mjs";
 import { getCopilotDir, getCopilotProvidersPath, getKeyFilePath, getVSCodeChatModelsPath } from "./utils/paths.mjs";
-import { commitWrites, jsonWrite, parseSnapshot, readJsonOrNull, readSnapshot } from "./utils/json.mjs";
+import { backupConfiguration, commitWrites, jsonWrite, parseSnapshot, readJsonOrNull, readSnapshot } from "./utils/json.mjs";
 import { promptMultiSelect, promptSelect, promptText } from "./ui/prompts.mjs";
 
 const USAGE = `AgentModelKit (@pathbit/agentmodelkit)
@@ -24,6 +26,9 @@ Usage: agentmodelkit [command] [options]
   opencode [clients...]    Configures OpenCode Go or Console endpoints
   freellmapi [clients...]  Configures a FreeLLMAPI server (local or remote)
   copilot, vscode    Configures only the named client
+  backup <file>      Previews an adjacent -pbai4devs.bak copy. Use --apply to copy the file
+  restore [client | backup-file]    Restores the latest configuration or a selected local backup
+  rollback vscode    Previews restoring the last AgentModelKit profile transaction. Use --apply to restore
   prune              Previews removal of models missing upstream. Use --apply to write changes
   catalog list       Shows the catalogs in use
   catalog update     Refreshes the cache from official sources
@@ -37,6 +42,7 @@ Selection:
   --models <list>            Exact IDs or <group>/<model>
   --powerful                Adds curated highlights for the selected plans
   --project-dir <path>      OpenCode project directory (defaults to the working directory)
+  --vscode-path <file>      VS Code profile's chatLanguageModels.json (defaults to the user profile)
   --provider-file <json>     Local provider manifest (repeatable)
   --replace                 Replaces the managed selection for the specified providers
   --live                    Checks availability before adding
@@ -51,7 +57,7 @@ Credentials and application:
   --no-save-key             Skips the separate copy of the key in .key
   -m, --default-model <id>   Sets the default model in Copilot CLI
   --dry-run                 Shows the proposed changes
-  --apply                   Applies prune
+  --apply                   Applies backup, prune or rollback
   -y, --yes                  Uses non-interactive mode
   -v, --version              Prints the package version
   -h, --help                 Shows this help
@@ -61,7 +67,7 @@ Catalogs:
   catalog update [--source opencode|freellmapi|all] [--dry-run]`;
 
 const providerCommands = new Set(["opencode", "freellmapi"]);
-const commands = new Set([...providerCommands, "init", "add", "copilot", "vscode", "prune", "catalog", "list", "doctor", "key", "help"]);
+const commands = new Set([...providerCommands, "init", "add", "copilot", "vscode", "backup", "restore", "prune", "rollback", "catalog", "list", "doctor", "key", "help"]);
 const flags = {
   "-v": "version", "--version": "version", "-h": "help", "--help": "help", "-y": "yes", "--yes": "yes", "--live": "live",
   "--inline-key": "inlineKey", "--no-save-key": "noSaveKey", "--no-default-model": "noDefaultModel",
@@ -75,6 +81,7 @@ const params = {
   "--models": "models", "--model-filter": "models", "--provider-file": "providerFiles",
   "-k": "key", "--key": "key", "--key-file": "keyFile",
   "-m": "defaultModel", "--default-model": "defaultModel", "--source": "source", "--project-dir": "projectDir",
+  "--vscode-path": "vscodePath",
 };
 
 export function parseCliArgs(argv) {
@@ -147,13 +154,13 @@ function checkBinaryVersion(bin, env) {
   }
 }
 
-async function cmdDoctor(env, projectDir) {
+async function cmdDoctor(env, projectDir, vscodePath) {
   console.log(`=== AgentModelKit Doctor ===\n${process.platform}/${process.arch} | Node.js ${process.version}`);
   console.log(`GitHub Copilot CLI: ${checkBinaryVersion("copilot", env)}`);
   console.log(`VS Code CLI: ${checkBinaryVersion("code", env)}`);
   console.log(`OpenCode CLI: ${checkBinaryVersion("opencode", env)}`);
   const project = path.resolve(projectDir ?? process.cwd(), ".opencode", "opencode.json");
-  for (const location of [getCopilotProvidersPath(env), getVSCodeChatModelsPath(process.platform, env), project]) {
+  for (const location of [getCopilotProvidersPath(env), vscodePath ?? getVSCodeChatModelsPath(process.platform, env), project]) {
     try {
       const data = readJsonOrNull(location);
       const count = location === project
@@ -332,7 +339,7 @@ function planRetiredCopilotDefaults(plans, env) {
   return removed.length ? { write: jsonWrite(snapshot, settings), removed } : null;
 }
 
-export async function runCli(argv = process.argv.slice(2), env = process.env) {
+export async function runCli(argv = process.argv.slice(2), env = process.env, { home } = {}) {
   const opts = parseCliArgs(argv);
   if (opts.help || opts.command === "help") return console.log(USAGE);
   if (opts.version) {
@@ -340,6 +347,51 @@ export async function runCli(argv = process.argv.slice(2), env = process.env) {
     return console.log(JSON.parse(manifest).version);
   }
   if (opts.command === "catalog") return cmdCatalog(opts, env);
+  if (opts.command === "backup") {
+    const allowed = ["command", "providerFiles", "positional", "dryRun", "apply"];
+    if (opts.positional.length !== 1 || opts.providerFiles.length
+      || opts.dryRun && opts.apply || Object.keys(opts).some((key) => !allowed.includes(key))) {
+      throw new Error("Use backup <file> [--apply | --dry-run].");
+    }
+    const result = backupConfiguration(opts.positional[0], { apply: opts.apply });
+    console.log(result.backupPath ? `Backup: ${result.backupPath}` : `Backup preview: ${result.path} · add --apply to copy`);
+    return result;
+  }
+  if (opts.command === "restore") {
+    const allowed = ["command", "providerFiles", "positional", "dryRun", "projectDir", "vscodePath"];
+    if (opts.positional.length > 1 || opts.providerFiles.length || Object.keys(opts).some((key) => !allowed.includes(key))) {
+      throw new Error("Use restore [client | backup-file] [--dry-run].");
+    }
+    const result = restoreConfiguration({
+      selection: opts.positional[0], projectDir: opts.projectDir, vscodePath: opts.vscodePath, env, home, apply: !opts.dryRun,
+    });
+    if (result.unavailable) console.log("No previous AgentModelKit configuration was found for this project or user profile.");
+    else if (result.alreadyRestored) console.log("The selected configuration is already restored.");
+    else {
+      console.log(result.dryRun ? "Restore preview" : "Configuration restored");
+      for (const { path, action, backup } of result.actions) {
+        console.log(`  ${action} ${path}${backup ? ` from ${backup}` : ""}`);
+      }
+    }
+    return result;
+  }
+  if (opts.command === "rollback") {
+    const allowed = ["command", "providerFiles", "positional", "vscodePath", "dryRun", "apply"];
+    if (opts.positional.length !== 1 || opts.positional[0] !== "vscode" || opts.providerFiles.length
+      || opts.dryRun && opts.apply || Object.keys(opts).some((key) => !allowed.includes(key))) {
+      throw new Error("Use rollback vscode [--vscode-path <file>] [--apply | --dry-run].");
+    }
+    const file = opts.vscodePath ?? getVSCodeChatModelsPath(process.platform, env);
+    const result = rollbackVSCodeWithHistory(file, { apply: opts.apply, env });
+    console.log(`[vscode] ${result.dryRun ? "rollback preview" : "profile configuration restored"} · ${result.path}`);
+    for (const { path, action } of result.actions) console.log(`  ${action} ${path}`);
+    if (result.dryRun) console.log("Run the same command with --apply instead of --dry-run to restore these files.");
+    else {
+      for (const backup of result.backups) console.log(`Backup: ${backup}`);
+      console.log("Use VS Code's account and model menus to check your subscription and active model.");
+    }
+    return result;
+  }
   if (opts.command === "key") {
     if (opts.positional.length !== 1) throw new Error("Specify the provider name.");
     process.stdout.write(readSavedKey(opts.positional[0], env));
@@ -347,11 +399,11 @@ export async function runCli(argv = process.argv.slice(2), env = process.env) {
   }
   if (opts.positional.length) throw new Error(`Unexpected argument: ${opts.positional[0]}`);
   if (opts.command === "list") return cmdList();
-  if (opts.command === "doctor") return cmdDoctor(env, opts.projectDir);
+  if (opts.command === "doctor") return cmdDoctor(env, opts.projectDir, opts.vscodePath);
 
   const prune = opts.command === "prune";
   if (opts.inlineKey) throw new Error("Use the VS Code model manager to store the key in the editor. Copilot CLI receives apiKey automatically.");
-  if (opts.apply && !prune) throw new Error("--apply is available only with prune.");
+  if (opts.apply && !prune) throw new Error("--apply is available only with backup, prune or rollback.");
   if (opts.url && opts.port) throw new Error("Choose --url or --port.");
   if (opts.connection && !["local", "remote"].includes(opts.connection)) throw new Error("Use --connection local or remote.");
   if (opts.connection === "remote" && opts.port) throw new Error("Use --url or FREELLMAPI_REMOTE_URL for remote FreeLLMAPI.");
@@ -369,6 +421,7 @@ export async function runCli(argv = process.argv.slice(2), env = process.env) {
   const configureCredentials = guided || providerCommand || Boolean(opts.connection);
   const targetIds = normalizeTargets(opts.targets);
   if (opts.projectDir && !targetIds.includes("opencode")) throw new Error("--project-dir requires the opencode target.");
+  if (opts.vscodePath && !targetIds.includes("vscode")) throw new Error("--vscode-path requires the vscode target.");
   if (opts.key && opts.noSaveKey && targetIds.includes("opencode")) {
     throw new Error("Use --key-file or a provider environment variable with --no-save-key for OpenCode.");
   }
@@ -384,6 +437,7 @@ export async function runCli(argv = process.argv.slice(2), env = process.env) {
   const config = {
     dryRun, apiKeys: new Map(), vscodeApiKeys: new Map(), projectKeyRefs: new Map(),
     projectDefaultKeyRefs: new Map(), projectUrlRefs: new Map(), projectDir: opts.projectDir,
+    vscodePath: opts.vscodePath,
   };
   const freeLLM = !prune && providerIds.includes("freellmapi")
     ? await resolveFreeLLMConnection(opts, env, { guided })
@@ -461,8 +515,13 @@ export async function runCli(argv = process.argv.slice(2), env = process.env) {
   const plans = targetIds.map((id) => TARGETS[id].plan(resolved, config, env));
   const defaultModel = opts.defaultModel ? planDefaultModel(opts.defaultModel, plans, env) : null;
   const clearedDefault = defaultModel ? null : planRetiredCopilotDefaults(plans, env);
-  const writes = [...plans.flatMap((plan) => plan.writes), ...keyWrites];
-  if (defaultModel || clearedDefault) writes.push((defaultModel ?? clearedDefault).write);
+  const operation = { operation: randomUUID(), at: Date.now() };
+  const settingWrite = (defaultModel ?? clearedDefault)?.write;
+  const writes = plans.flatMap((plan) => {
+    const files = plan.targetId === "copilot-cli" && settingWrite ? [...plan.writes, settingWrite] : plan.writes;
+    return dryRun ? files : withRestoreHistory(plan, files, env, operation);
+  });
+  writes.push(...keyWrites);
   const outcomes = dryRun ? [] : commitWrites(writes);
   const results = plans.map((plan) => describeApply(plan, dryRun, outcomes));
   for (const result of results) {

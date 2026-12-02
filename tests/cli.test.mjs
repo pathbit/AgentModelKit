@@ -127,8 +127,8 @@ test("generated clients use correct protocols and preserve user settings", async
   assert.match(anthropic.baseUrl, /\/inference\/anthropic$/);
   assert.equal(anthropic.apiKey, key);
   assert.equal(anthropic.apiKeyCommand, undefined);
-  assert.deepEqual(JSON.parse(fs.readFileSync(vsFile + ".bak")), [ollama]);
-  assert.deepEqual(JSON.parse(fs.readFileSync(cpFile + ".bak")), previousCopilot);
+  assert.deepEqual(JSON.parse(fs.readFileSync(vsFile + "-pbai4devs.bak")), [ollama]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(cpFile + "-pbai4devs.bak")), previousCopilot);
 });
 
 test("model filters match exact IDs and reject unknown selections", async (t) => {

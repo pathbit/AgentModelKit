@@ -5,9 +5,16 @@
 
 AgentModelKit configures AI providers and models in **OpenCode**, **VS Code** and **GitHub Copilot CLI**. The CLI runs on Windows, macOS and Linux, accepts parameters for automation, and includes an interactive terminal picker. PathBit maintains it alongside [AgentDevKit](https://github.com/pathbit/AgentDevKit/blob/main/README.en.md).
 
+The guide also covers native model setup in **Codex CLI** and **Claude Code**.
+[Set up any of the five clients](docs/CLIENTS.en.md).
+
 CLI help and messages are in English.
 
 ## Prerequisites
+
+The [GitHub installer](#install-from-github) can prepare Node.js and npm
+for you. The Node.js prerequisites below apply to running the npm package
+directly.
 
 Install [Node.js 18 or later](https://nodejs.org/en/download). Prefer a
 supported LTS release. The official distribution includes npm and npx.
@@ -20,6 +27,34 @@ credential. FreeLLMAPI requires a running instance.
 repository.
 
 ## Quick start
+
+### Install from GitHub
+
+In your project directory, download and run the script for your system.
+It reuses a compatible Node.js installation with npm or downloads and
+verifies the official LTS runtime in your user cache. An interactive
+terminal opens the setup menu.
+
+**macOS and Linux**
+
+```sh
+curl -fL -o install.sh https://raw.githubusercontent.com/pathbit/AgentModelKit/main/install.sh
+bash install.sh
+```
+
+**Windows PowerShell**
+
+```powershell
+Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/pathbit/AgentModelKit/main/install.ps1 -OutFile install.ps1
+Unblock-File -LiteralPath .\install.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1
+```
+
+This uses Bash and curl or wget on macOS and Linux, and PowerShell on
+Windows. In a checkout, use the included script. To return to the previous
+configuration later, run `bash install.sh restore` or `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 restore`.
+
+### Use npm
 
 In your project folder, run the [npmjs package][npm-package] without
 signing in. Check the version and preview the OpenCode Console (PAYG)
@@ -58,6 +93,7 @@ and confirm that it receives a reply.
 | Load recommended models | Add `--powerful`. |
 | Refresh the catalog | Use `catalog update`. |
 | Check and remove missing models | Run `prune --providers <id>` and add `--apply` to apply. |
+| Return to the previous configuration | Run `restore`. Pass a backup path to select another version. [Restore configuration files](docs/CLIENTS.en.md#backups-and-previews). |
 | Review detected files and clients | Run `doctor`. |
 
 ## Other ways to run
@@ -143,7 +179,7 @@ npx --yes @pathbit/agentmodelkit prune --providers opencode --apply
 npx --yes @pathbit/agentmodelkit prune --url 'https://llm.example.com/v1/t/EXAMPLE_TOKEN'
 ```
 
-Every change to an existing file saves its previous bytes in a unique `.bak` file. The CLI prints the backup paths. Invalid configuration JSON stops the operation before either client is written.
+Every change to an existing file saves its previous bytes in a copy in the same directory with the suffix `-pbai4devs.bak`. The CLI prints the backup paths. Invalid configuration JSON stops the operation before writing any client configuration.
 
 ## Providers and catalogs
 
@@ -185,6 +221,12 @@ npm run check
 npm test
 npm run test:package
 ```
+
+On macOS with the clients installed, run `npm run test:gateways` to
+include inference tests with a synthetic local gateway. These cover
+VS Code Desktop Custom Endpoint, the Codex and OpenCode engines, the
+Claude Code protocol, and an external provider in MiMo Code CLI.
+The tests use disposable profiles and fake keys.
 
 The [contribution guide](CONTRIBUTING.en.md) explains how to test the
 checkout without a dependency installation step. Reviewed changes go to

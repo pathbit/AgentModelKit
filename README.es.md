@@ -5,9 +5,16 @@
 
 AgentModelKit configura proveedores y modelos de IA en **OpenCode**, **VS Code** y **GitHub Copilot CLI**. La CLI se ejecuta en Windows, macOS y Linux, acepta parámetros para automatización e incluye un selector interactivo en la terminal. PathBit lo mantiene junto con [AgentDevKit](https://github.com/pathbit/AgentDevKit/blob/main/README.es.md).
 
+La guía también cubre la configuración nativa de modelos en **Codex CLI**
+y **Claude Code**. [Configuración de los cinco clientes](docs/CLIENTS.es.md).
+
 La ayuda y los mensajes de la CLI están en inglés.
 
 ## Requisitos previos
+
+El [instalador de GitHub](#instalar-desde-github) puede preparar Node.js
+y npm. Los requisitos de Node.js de abajo se aplican al ejecutar el
+paquete de npm directamente.
 
 Instale [Node.js 18 o posterior](https://nodejs.org/es/download). Elija
 una versión LTS con soporte. La distribución oficial incluye npm y npx.
@@ -20,6 +27,34 @@ del proveedor. FreeLLMAPI requiere una instancia en ejecución.
 clonar el repositorio.
 
 ## Inicio rápido
+
+### Instalar desde GitHub
+
+En la carpeta del proyecto, descargue y ejecute el script de su
+sistema. El instalador reutiliza un Node.js compatible con npm o
+descarga y verifica la distribución oficial LTS en la caché del
+usuario. En una terminal interactiva, se abre el menú de configuración.
+
+**macOS y Linux**
+
+```sh
+curl -fL -o install.sh https://raw.githubusercontent.com/pathbit/AgentModelKit/main/install.sh
+bash install.sh
+```
+
+**Windows PowerShell**
+
+```powershell
+Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/pathbit/AgentModelKit/main/install.ps1 -OutFile install.ps1
+Unblock-File -LiteralPath .\install.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1
+```
+
+El flujo usa Bash y curl o wget en macOS y Linux, y PowerShell en Windows.
+En un clon, ejecute el script incluido. Para volver a la configuración
+anterior, use `bash install.sh restore` o `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 restore`.
+
+### Usar npm
 
 En la carpeta del proyecto, ejecute el [paquete de npmjs][npm-package]
 sin iniciar sesión. Compruebe la versión y previsualice la configuración de
@@ -59,6 +94,7 @@ recibe una respuesta.
 | Cargar los modelos recomendados | Añada `--powerful`. |
 | Actualizar el catálogo | Use `catalog update`. |
 | Revisar y eliminar los modelos ausentes | Ejecute `prune --providers <id>` y añada `--apply` para aplicar los cambios. |
+| Volver a la configuración anterior | Ejecute `restore`. Indique una ruta de copia para elegir otra versión. [Restaurar archivos](docs/CLIENTS.es.md#copias-de-seguridad-y-simulación). |
 | Ver los archivos y clientes detectados | Ejecute `doctor`. |
 
 ## Otras formas de ejecutar
@@ -144,7 +180,7 @@ npx --yes @pathbit/agentmodelkit prune --providers opencode --apply
 npx --yes @pathbit/agentmodelkit prune --url 'https://llm.example.com/v1/t/EXAMPLE_TOKEN'
 ```
 
-Cada cambio de un archivo existente guarda sus bytes anteriores en un archivo `.bak` exclusivo. La CLI muestra las rutas de las copias. Si la configuración contiene JSON no válido, la operación se interrumpe antes de escribir en cualquiera de los clientes.
+Cada cambio de un archivo existente guarda sus bytes anteriores en una copia en la misma carpeta con el sufijo `-pbai4devs.bak`. La CLI muestra las rutas de las copias. Si la configuración contiene JSON no válido, la operación se interrumpe antes de escribir en cualquiera de los clientes.
 
 ## Proveedores y catálogos
 
@@ -186,6 +222,13 @@ npm run check
 npm test
 npm run test:package
 ```
+
+En macOS, con los clientes instalados, ejecute `npm run test:gateways`
+para añadir pruebas de inferencia con una puerta de enlace local
+sintética. Cubren el endpoint personalizado de VS Code Desktop, los
+motores de Codex y OpenCode, el protocolo de Claude Code y un
+proveedor externo de MiMo Code CLI. Las pruebas usan perfiles
+descartables y claves ficticias.
 
 La [guía de contribución](CONTRIBUTING.es.md) explica cómo probar el
 checkout sin instalar dependencias. Los cambios revisados se incorporan a

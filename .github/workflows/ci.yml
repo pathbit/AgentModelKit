@@ -45,7 +45,7 @@ jobs:
               paths+=("$path")
             done <<< "$path_list"
             runtime_changes="$(git diff --name-only --no-renames "$BASE_SHA" HEAD -- "${paths[@]}")"
-            test_changes="$(git diff --name-only --no-renames "$BASE_SHA" HEAD -- tests/ scripts/)"
+            test_changes="$(git diff --name-only --no-renames "$BASE_SHA" HEAD -- tests/ scripts/ install.sh install.ps1)"
             documentation_changes="$(git diff --name-only --no-renames "$BASE_SHA" HEAD -- docs/ '*.md')"
             if [[ -n "$documentation_changes" ]]; then
               documentation=true
@@ -97,6 +97,11 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm run check
       - run: npm test
+      - name: Verify setup on a clean PATH
+        if: matrix.node == 24
+        run: node --test tests/install-bootstrap.test.mjs
+        env:
+          AMK_TEST_BOOTSTRAP_DOWNLOAD: "1"
       - run: npm run test:package
         if: needs.distribution.outputs.build == 'true'
         env:

@@ -7,7 +7,7 @@
 - [Inicio rápido](../README.es.md#inicio-rápido)
 - [Versiones y formas de ejecutar](../README.es.md#otras-formas-de-ejecutar)
 - [Cómo contribuir y probar](../CONTRIBUTING.es.md)
-- [Clientes y copias de seguridad](CLIENTS.es.md)
+- [Configurar modelos, localizar los archivos y volver a la suscripción](CLIENTS.es.md)
 - [Proveedores y acceso](PROVIDERS.es.md)
 - [Catálogos y selección editorial](../data/README.es.md)
 - [Arquitectura](ARCHITECTURE.es.md)
