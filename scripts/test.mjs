@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -10,10 +12,24 @@ const files = readdirSync(new URL("../tests/", import.meta.url))
   .map((name) => `tests/${name}`);
 
 if (!files.length) throw new Error("No AgentModelKit tests found.");
-const result = spawnSync(process.execPath, ["--test", ...files], {
-  cwd: root,
-  stdio: "inherit",
-  env: nativeGateways ? { ...process.env, AMK_TEST_NATIVE_GATEWAYS: "1" } : process.env,
-});
+// The tests must not read the developer's profile or catalog cache.
+const home = mkdtempSync(join(tmpdir(), "amk-test-home-"));
+const env = {
+  ...process.env,
+  HOME: home,
+  USERPROFILE: home,
+  XDG_CONFIG_HOME: join(home, ".config"),
+  XDG_CACHE_HOME: join(home, ".cache"),
+  APPDATA: join(home, "AppData", "Roaming"),
+  LOCALAPPDATA: join(home, "AppData", "Local"),
+  ...(nativeGateways && { AMK_TEST_NATIVE_GATEWAYS: "1" }),
+};
+delete env.AGENTMODELKIT_CATALOG_DIR;
+let result;
+try {
+  result = spawnSync(process.execPath, ["--test", ...files], { cwd: root, stdio: "inherit", env });
+} finally {
+  rmSync(home, { recursive: true, force: true });
+}
 if (result.error) throw result.error;
 process.exitCode = result.status ?? 1;

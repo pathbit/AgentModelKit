@@ -4,7 +4,10 @@ original_umask=$(umask)
 umask 077
 
 node_version=24.23.0
-source_url=https://codeload.github.com/pathbit/AgentModelKit/tar.gz/refs/heads/main
+# A release writes its version and the SHA-256 of its package into the copy it publishes.
+kit_version=
+kit_digest=
+releases=https://github.com/pathbit/AgentModelKit/releases
 runtime_stage=
 source_stage=
 runtime_lock=
@@ -53,13 +56,13 @@ bootstrap_node() {
     Linux:x86_64) platform=linux-x64; digest=87245483164e626bcc267117435d5642609c53df37a26cc51d9545cc9956b49a ;;
     Linux:ppc64le) platform=linux-ppc64le; digest=68b988713e82647db13cfd151554c4750839746a5bba48c52371051e0c358d8b ;;
     Linux:s390x) platform=linux-s390x; digest=76cce1c97eef36d90c92d108a99fc298731f61230912f6fe1320f9a585b894b6 ;;
-    *) fail "Automatic Node.js installation is unavailable on $os $arch. Put Node.js 18+ and npm on PATH." ;;
+    *) fail "Automatic Node.js installation is unavailable on $os $arch. Put Node.js 18+ on PATH." ;;
   esac
   if [[ $platform == linux-x64 && -e /lib/ld-musl-x86_64.so.1 ]]; then
     platform=linux-x64-musl
     digest=28d0aaedbfc74d2ffb543d98d6fe1f012d1ffbe3fa42f96761a566c70f566f80
   elif [[ $platform == linux-arm64 && -e /lib/ld-musl-aarch64.so.1 ]]; then
-    fail "No official Node.js $node_version archive is available for ARM64 Linux with musl. Put Node.js 18+ and npm on PATH."
+    fail "No official Node.js $node_version archive is available for ARM64 Linux with musl. Put Node.js 18+ on PATH."
   fi
   asset="node-v$node_version-$platform"
   runtime="$cache/$asset"
@@ -73,20 +76,19 @@ bootstrap_node() {
   runtime_lock=$lock
   if [[ ! -e $runtime && ! -L $runtime ]]; then
     runtime_stage=$(mktemp -d "$cache/.node.XXXXXXXX")
-    printf 'AgentModelKit: downloading Node.js %s LTS and npm for %s.\n' "$node_version" "$platform" >&2
+    printf 'AgentModelKit: downloading Node.js %s LTS for %s.\n' "$node_version" "$platform" >&2
     download "https://nodejs.org/dist/v$node_version/$asset.tar.gz" "$runtime_stage/node.tar.gz" ||
       fail "Could not download Node.js from nodejs.org."
     hash=$(sha256 "$runtime_stage/node.tar.gz") || fail "Could not read the Node.js archive checksum."
     [[ ${hash%% *} == "$digest" ]] || fail "Node.js archive SHA-256 did not match. It was not extracted."
     tar -xzf "$runtime_stage/node.tar.gz" -C "$runtime_stage"
-    [[ -x $runtime_stage/$asset/bin/node && -f $runtime_stage/$asset/lib/node_modules/npm/bin/npm-cli.js ]] ||
-      fail "The Node.js archive did not contain Node.js and npm."
+    [[ -x $runtime_stage/$asset/bin/node ]] || fail "The Node.js archive did not contain Node.js."
     mv -- "$runtime_stage/$asset" "$runtime"
   fi
   [[ -d $runtime && ! -L $runtime ]] || fail "The Node.js cache is not an ordinary directory at $runtime."
   node_exe="$runtime/bin/node"
-  "$node_exe" "$runtime/lib/node_modules/npm/bin/npm-cli.js" --version >/dev/null ||
-    fail "The cached Node.js and npm could not run. Check platform compatibility or choose a fresh AMK_BOOTSTRAP_CACHE."
+  "$node_exe" --version >/dev/null ||
+    fail "The cached Node.js could not run. Check platform compatibility or choose a fresh AMK_BOOTSTRAP_CACHE."
   export PATH="$runtime/bin:$PATH"
   if [[ -n $runtime_stage ]]; then
     rm -rf -- "$runtime_stage"
@@ -116,11 +118,12 @@ elif [[ -n ${BASH_SOURCE[0]:-} ]]; then
   if is_source "$adjacent"; then kit=$adjacent; fi
 fi
 if [[ ${1:-} == -- ]]; then shift; fi
+[[ -n $kit || -n $kit_version ]] ||
+  fail "This copy installs no release. Use $releases/latest/download/install.sh, or pass --source with a checkout."
 
 cache=${AMK_BOOTSTRAP_CACHE:-${XDG_CACHE_HOME:-${HOME:?HOME is required to locate the AgentModelKit cache}/.cache}/agentmodelkit}
 node_exe=$(command -v node || true)
-if [[ -z $node_exe ]] || ! "$node_exe" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)' >/dev/null 2>&1 ||
-  ! npm --version >/dev/null 2>&1; then
+if [[ -z $node_exe ]] || ! "$node_exe" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)' >/dev/null 2>&1; then
   mkdir -p -- "$cache"
   bootstrap_node
 fi
@@ -128,12 +131,15 @@ fi
 if [[ -z $kit ]]; then
   mkdir -p -- "$cache"
   source_stage=$(mktemp -d "$cache/.source.XXXXXXXX")
-  printf 'AgentModelKit: downloading PathBit source from GitHub (main).\n' >&2
-  download "$source_url" "$source_stage/source.tar.gz" || fail "Could not download PathBit/AgentModelKit from GitHub."
-  mkdir -- "$source_stage/repository"
-  tar -xzf "$source_stage/source.tar.gz" -C "$source_stage/repository" --strip-components=1
-  kit="$source_stage/repository"
-  is_source "$kit" || fail "The downloaded archive did not contain AgentModelKit."
+  printf 'AgentModelKit: downloading release %s from GitHub.\n' "$kit_version" >&2
+  download "$releases/download/v$kit_version/agentmodelkit-$kit_version.tgz" "$source_stage/kit.tgz" ||
+    fail "Could not download AgentModelKit $kit_version from GitHub."
+  hash=$(sha256 "$source_stage/kit.tgz") || fail "Could not read the package checksum."
+  [[ ${hash%% *} == "$kit_digest" ]] || fail "The AgentModelKit $kit_version package SHA-256 did not match. It was not extracted."
+  mkdir -- "$source_stage/package"
+  tar -xzf "$source_stage/kit.tgz" -C "$source_stage/package" --strip-components=1
+  kit="$source_stage/package"
+  is_source "$kit" || fail "The downloaded package did not contain AgentModelKit."
 fi
 umask "$original_umask"
 

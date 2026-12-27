@@ -1,65 +1,48 @@
 ---
-description: Roadmap do AgentModelKit.
+description: AgentModelKit roadmap.
 status: planejado
 ---
 
 # Roadmap
 
-[English](ROADMAP.en.md) · [Español](ROADMAP.es.md)
+[Português (Brasil)](ROADMAP.pt-BR.md) · [Español](ROADMAP.es.md)
 
-## Publicado
+The [changelog](../CHANGELOG.md) lists what has been published and links each release record.
 
-- [x] [0.0.1](releases/v0-0-1/RELEASE.md) no npmjs, GitHub Packages e GitHub Release.
-- [x] [0.0.2](releases/v0-0-2/RELEASE.md) no npmjs, GitHub Packages e GitHub Release. Preserva cabeçalhos no VS Code e informa a versão pela CLI.
-- [x] [0.0.3](releases/v0-0-3/RELEASE.md) no npmjs, GitHub Packages e GitHub Release. Os guias do pacote agora acompanham a versão da CLI.
+## Future work
 
-### Recursos entregues
+- Monthly review of the curation with PathBit's AI engine, including criteria and approval of changes. Meanwhile, the versioned curation is reviewed by hand with the monthly patch from the sources.
+- More client integrations and discovery of new providers from official catalogs.
 
-- Configuração do OpenCode, do VS Code e do Copilot CLI com seleção interativa ou parâmetros.
-- Adição incremental, substituição explícita, remoção por disponibilidade e backups.
-- Catálogo incluído no pacote, atualização manual e rotina mensal de revisão.
-- Providers OpenCode, FreeLLMAPI e endpoints definidos por manifesto.
-- Teste de pacote e fluxo de publicação por tag com aprovação do mantenedor.
+## Next client integrations
 
-## Entrega 0.0.2
+These tasks come after the AgentDevKit MCP and the delivery of the
+[model configuration guide](CLIENTS.md).
 
-- [x] O mantenedor aprovou os [requisitos](PRD.md), a [experiência](UX.md) e o [design](ARCHITECTURE.md).
-- [x] [Spec da 0.0.2](specs/release-0-0-2/SPEC.md). O CI e a distribuição pública confirmaram os quatro critérios de aceite.
+1. [ ] **VS Code Desktop and Google Antigravity.** Put model configuration
+   first in both clients. In VS Code, validate the Custom Endpoint, keys in
+   the editor's secret storage and model selection in chat. In Antigravity,
+   validate sign-in and the model picker of the App and IDE, and confirm
+   which plans and surfaces accept custom endpoints before defining the
+   automation. Google documents Gemini-compatible endpoints in the CLI and
+   gateway routing in the enterprise offering.
+   [VS Code Custom Endpoint](https://code.visualstudio.com/docs/agent-customization/model-providers#_add-a-custom-endpoint-model) · [Models in Antigravity](https://antigravity.google/docs/models) · [Authentication and endpoints in Antigravity](https://antigravity.google/docs/install) · [Antigravity changelog](https://antigravity.google/docs/changelog).
+2. [ ] **Cursor Desktop.** In an isolated profile, validate BYOK in
+   **Settings > Models**, the **Override OpenAI Base URL** field, model
+   selection and the way back to the previous configuration. According to
+   Cursor support, a custom URL is called from Cursor's servers, so an
+   endpoint reachable only on `localhost` cannot serve that flow. The check
+   must confirm the scope of the URL in the profile and the use of an
+   authenticated HTTPS endpoint that the service can reach before the
+   integration is implemented in AgentModelKit.
+   [Cursor support diagnosis](https://forum.cursor.com/t/openai-byok-custom-base-url-hangs-on-windows-3-22-12-endpoint-works-in-other-clients/173471/6).
+3. [ ] **CLI clients.** Validate credential, provider and model selection
+   setup in Claude Code CLI, Codex CLI, OpenCode CLI and MiMo Code CLI.
+   Reuse the flows already in the [manual setup guide](CLIENTS-MANUAL.md).
+4. [ ] **Desktop clients.** Document and validate separately Claude Desktop,
+   Codex in the ChatGPT desktop app, OpenCode Desktop and MiMo Code Desktop.
+   Confirm in each app the authentication methods, the providers and where
+   the configuration is stored.
+   [MiMo Code documentation](https://mimo.xiaomi.com/mimocode/start).
 
-## Evolução
-
-- Revisão mensal da curadoria com o motor de IA da PathBit, incluindo critérios e aprovação das mudanças. Enquanto isso, a curadoria versionada é revisada manualmente com o patch mensal das origens.
-- Integrações adicionais de clientes e descoberta de novos providers a partir de catálogos oficiais.
-
-## Próximas integrações de clientes
-
-Estas tarefas entram após o MCP do AgentDevKit e a entrega do
-[guia de configuração de modelos](CLIENTS.md).
-
-1. [ ] **VS Code Desktop e Google Antigravity.** Priorizar a configuração
-   de modelos nos dois clientes. Validar no VS Code o Custom Endpoint,
-   as chaves no armazenamento do editor e a seleção no chat. No Antigravity,
-   validar o login e o seletor do App e do IDE, e confirmar quais planos e
-   superfícies aceitam endpoints próprios antes de definir a automação.
-   O Google documenta endpoints compatíveis com Gemini na CLI e
-   roteamento por gateway na oferta empresarial.
-   [VS Code Custom Endpoint](https://code.visualstudio.com/docs/agent-customization/model-providers#_add-a-custom-endpoint-model) · [Modelos no Antigravity](https://antigravity.google/docs/models) · [Autenticação e endpoints no Antigravity](https://antigravity.google/docs/install) · [Changelog do Antigravity](https://antigravity.google/docs/changelog).
-2. [ ] **Cursor Desktop.** Validar em perfil isolado o BYOK em **Settings >
-   Models**, o campo **Override OpenAI Base URL**, a seleção do modelo e
-   o retorno à configuração anterior. Segundo o suporte do Cursor, o
-   fluxo com URL personalizada faz as chamadas a partir dos servidores
-   do Cursor. Isso impede que um endpoint acessível somente em
-   `localhost` atenda a esse fluxo. A prova deve confirmar o alcance
-   da URL no perfil e o uso de um endpoint HTTPS autenticado acessível
-   ao serviço antes de implementar a integração no AgentModelKit.
-   [Diagnóstico do suporte do Cursor](https://forum.cursor.com/t/openai-byok-custom-base-url-hangs-on-windows-3-22-12-endpoint-works-in-other-clients/173471/6).
-3. [ ] **Clientes CLI.** Validar a configuração de credenciais, providers
-   e seleção de modelos em Claude Code CLI, Codex CLI, OpenCode CLI e
-   MiMo Code CLI. Aproveitar os fluxos que já estão no guia.
-4. [ ] **Clientes Desktop.** Documentar e validar separadamente Claude
-   Desktop, Codex no app ChatGPT para desktop, OpenCode Desktop e
-   MiMo Code Desktop. Confirmar em cada app os métodos de autenticação,
-   os providers e o local da configuração.
-   [Documentação do MiMo Code](https://mimo.xiaomi.com/mimocode/start).
-
-[Índice da documentação](README.md)
+[Documentation index](README.md)

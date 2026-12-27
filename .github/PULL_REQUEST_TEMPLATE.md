@@ -1,15 +1,15 @@
-# Pull Request
+# Pull request
 
-[English](PULL_REQUEST_TEMPLATE/en.md) · [Español](PULL_REQUEST_TEMPLATE/es.md)
+[Português (Brasil)](https://github.com/pathbit/AgentModelKit/blob/main/.github/PULL_REQUEST_TEMPLATE/pt-BR.md) · [Español](https://github.com/pathbit/AgentModelKit/blob/main/.github/PULL_REQUEST_TEMPLATE/es.md)
 
-## Resumo da mudança
+## Summary
 
-Descreva o problema resolvido, o novo provider/target adicionado ou o ajuste realizado.
+Describe the problem addressed, the new provider or client, or the change made.
 
-## Verificação
+## Verification
 
-Informe os comandos executados e seus resultados:
+List the commands you ran and their results:
 
-- [ ] Rodei `npm run check`, `npm test` e `npm run test:package` sem falhas.
-- [ ] Atualizei a documentação afetada em português, inglês e espanhol.
-- [ ] Confirmei que não há arquivos `.key`, `.bak`, `.env` ou segredos no diff.
+- [ ] `npm run check`, `npm test` and `npm run test:package` passed.
+- [ ] I updated the affected documentation: every changed Markdown file, in English, Portuguese and Spanish.
+- [ ] The diff has no `.key`, `.bak`, `.env` files or secrets.

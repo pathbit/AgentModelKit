@@ -1,20 +1,21 @@
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { getProvider, listProviders } from "./providers/index.mjs";
 import {
-  detectFreeLLMApiBaseUrl, fetchFreeLLMModelRows, freeLLMProjectUrlFile, isFreeLLMTokenUrl, remoteFreeLLMCredentials,
+  detectFreeLLMApiBaseUrl, fetchFreeLLMModelRows, freeLLMProjectUrlFile, isFreeLLMTokenUrl, locateFreeLLMApi,
+  remoteFreeLLMCredentials,
 } from "./providers/freellmapi.mjs";
 import { loadCustomProviders } from "./providers/custom.mjs";
 import { normalizeOpenCodeTiers } from "./providers/opencode.mjs";
 import { OPEN_CODE_GROUPS, fetchOpenCodeDirectory } from "./catalogs/opencode.mjs";
-import { getCatalogDir, loadCatalog, refreshCatalogs } from "./catalogs/index.mjs";
+import { catalogSource, getCatalogDir, loadCatalog, refreshCatalogs } from "./catalogs/index.mjs";
 import { listTargets, normalizeTargets, TARGETS } from "./targets/index.mjs";
 import { describeApply } from "./targets/config.mjs";
 import { restoreConfiguration, rollbackVSCodeWithHistory, withRestoreHistory } from "./targets/restore.mjs";
 import { planKeyFile, readSavedKey, resolveProviderApiKey } from "./keys.mjs";
-import { getCopilotDir, getCopilotProvidersPath, getKeyFilePath, getVSCodeChatModelsPath } from "./utils/paths.mjs";
+import { findProgram, getCopilotDir, getCopilotProvidersPath, getKeyFilePath, getVSCodeChatModelsPath } from "./utils/paths.mjs";
 import { backupConfiguration, commitWrites, jsonWrite, parseSnapshot, readJsonOrNull, readSnapshot } from "./utils/json.mjs";
 import { promptMultiSelect, promptSelect, promptText } from "./ui/prompts.mjs";
 
@@ -27,7 +28,7 @@ Usage: agentmodelkit [command] [options]
   freellmapi [clients...]  Configures a FreeLLMAPI server (local or remote)
   copilot, vscode    Configures only the named client
   backup <file>      Previews an adjacent -pbai4devs.bak copy. Use --apply to copy the file
-  restore [client | backup-file]    Restores the latest configuration or a selected local backup
+  restore [client | backup-file]    Previews restoring the last setup or a named backup. Use --apply to restore
   rollback vscode    Previews restoring the last AgentModelKit profile transaction. Use --apply to restore
   prune              Previews removal of models missing upstream. Use --apply to write changes
   catalog list       Shows the catalogs in use
@@ -57,7 +58,7 @@ Credentials and application:
   --no-save-key             Skips the separate copy of the key in .key
   -m, --default-model <id>   Sets the default model in Copilot CLI
   --dry-run                 Shows the proposed changes
-  --apply                   Applies backup, prune or rollback
+  --apply                   Applies backup, restore, prune or rollback
   -y, --yes                  Uses non-interactive mode
   -v, --version              Prints the package version
   -h, --help                 Shows this help
@@ -86,9 +87,9 @@ const params = {
 
 export function parseCliArgs(argv) {
   const args = [...argv];
-  const command = args[0] && !args[0].startsWith("-") ? args.shift().toLowerCase() : null;
-  if (command && !commands.has(command)) throw new Error(`Unknown command: ${command}`);
-  const opts = { command, providerFiles: [], positional: [] };
+  const first = args[0] && !args[0].startsWith("-") ? args.shift().toLowerCase() : null;
+  if (first && !commands.has(first)) throw new Error(`Unknown command: ${first}`);
+  const opts = { command: first, providerFiles: [], positional: [] };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (Object.hasOwn(flags, arg)) opts[flags[arg]] = true;
@@ -99,9 +100,18 @@ export function parseCliArgs(argv) {
       if (name === "providerFiles") opts.providerFiles.push(value);
       else if (Object.hasOwn(opts, name)) throw new Error(`Duplicate option: ${arg}`);
       else opts[name] = value;
-    } else if (arg.startsWith("-")) throw new Error(`Unknown option: ${arg}`);
-    else opts.positional.push(arg);
+    } else if (arg.startsWith("-")) {
+      // The text joined to an option can be a key, so the message repeats the option name only.
+      const name = arg.startsWith("--") ? arg.split("=", 1)[0] : arg.slice(0, 2);
+      if (name !== arg && Object.hasOwn(params, name)) throw new Error(`Provide the value for ${name} after a space.`);
+      if (name !== arg && arg.startsWith("--") && Object.hasOwn(flags, name)) throw new Error(`${name} takes no value.`);
+      throw new Error(`Unknown option: ${arg.startsWith("--") ? name : arg}`);
+    } else if (opts.command === null && !opts.positional.length && commands.has(arg.toLowerCase())) {
+      // Options can come first, as in "--yes init".
+      opts.command = arg.toLowerCase();
+    } else opts.positional.push(arg);
   }
+  const { command } = opts;
   if (providerCommands.has(command)) {
     if (opts.providers) throw new Error(`'${command}' already selects a provider. Use init or add for multiple providers.`);
     if (opts.providerFiles.length) throw new Error("Use init or add with --provider-file.");
@@ -147,11 +157,21 @@ function cmdList() {
 }
 
 function checkBinaryVersion(bin, env) {
+  const file = findProgram(bin, env);
+  if (!file) return "not found on PATH";
+  const options = {
+    encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 4000,
+    // A .cmd needs a shell, and it must not look in the current folder for what that file calls.
+    env: { ...env, NoDefaultCurrentDirectoryInExePath: "1" },
+  };
+  let version = "";
   try {
-    return execFileSync(bin, ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 4000, env, shell: process.platform === "win32" }).trim().split(/\r?\n/)[0];
+    const output = /\.(?:cmd|bat)$/i.test(file) ? execSync(`"${file}" --version`, options) : execFileSync(file, ["--version"], options);
+    version = output.trim().split(/\r?\n/)[0];
   } catch {
-    return "not found on PATH";
+    // A program that fails or takes too long gives no version, like one that prints nothing.
   }
+  return version || `found at ${file}, but its version could not be read`;
 }
 
 async function cmdDoctor(env, projectDir, vscodePath) {
@@ -171,15 +191,17 @@ async function cmdDoctor(env, projectDir, vscodePath) {
       console.log(`${location}: ${error.message}`);
     }
   }
-  const freeLLMUrl = await detectFreeLLMApiBaseUrl({ env });
-  console.log(`Detected FreeLLMAPI URL: ${isFreeLLMTokenUrl(freeLLMUrl) ? "agent URL (hidden)" : freeLLMUrl}`);
+  const { baseUrl, found } = await locateFreeLLMApi({ env });
+  const url = isFreeLLMTokenUrl(baseUrl) ? "agent URL (hidden)" : baseUrl;
+  const note = found === "environment" ? " (from the environment, not checked)" : "";
+  console.log(`Detected FreeLLMAPI URL: ${found === "default" ? `none (nothing answered; the default is ${url})` : url + note}`);
   for (const p of listProviders()) console.log(`${p.id}: local key ${fs.existsSync(getKeyFilePath(p.keyFile, env)) ? "OK" : "missing"}`);
 }
 
 async function cmdCatalog(opts, env) {
   const [action = "list"] = opts.positional;
-  const source = opts.source ?? "all";
-  if (!["all", "opencode", "freellmapi"].includes(source) || opts.positional.length > 1) throw new Error("See catalog --help.");
+  const source = catalogSource(opts.source);
+  if (opts.positional.length > 1) throw new Error("See catalog --help.");
   const dir = getCatalogDir(env);
   if (action === "update") {
     const results = await refreshCatalogs({ dir, source, dryRun: opts.dryRun });
@@ -223,6 +245,16 @@ async function gatherInteractiveConfig(opts) {
   }
 }
 
+const loopback = /^(?:localhost|.+\.localhost|127(?:\.\d+){3}|\[::1\]|0\.0\.0\.0)$/;
+
+// A key sent over plain HTTP to another machine can be read on the way.
+function warnPlainHttp(url, name) {
+  const { protocol, hostname, host } = new URL(url);
+  if (protocol === "http:" && !loopback.test(hostname)) {
+    console.warn(`Warning: ${name} uses plain HTTP to ${host}, so its API key travels unencrypted. Use HTTPS beyond this machine.`);
+  }
+}
+
 async function resolveFreeLLMConnection(opts, env, { guided = false, requireAddress = true } = {}) {
   const connection = opts.connection ?? (guided && !opts.url && !opts.port ? await promptSelect({
     title: "Where is FreeLLMAPI running?",
@@ -240,15 +272,20 @@ async function resolveFreeLLMConnection(opts, env, { guided = false, requireAddr
     if (protocol !== "https:") throw new Error("Use an HTTPS URL for remote FreeLLMAPI.");
     return { baseUrl, remote: true };
   }
+  let address;
   if (requireAddress || connection === "local") {
-    let address = opts.url || env.FREELLMAPI_URL?.trim() || env.FREELLMAPI_BASE_URL?.trim();
+    // An explicit --port names the server, so the URL from the environment does not apply.
+    address = opts.url || (opts.port ? "" : env.FREELLMAPI_URL?.trim() || env.FREELLMAPI_BASE_URL?.trim());
     if (!address && !opts.port && guided) {
       address = await promptText("FreeLLMAPI server URL (required): ", "", { secret: true });
     }
     if (!address && !opts.port) throw new Error("Provide the FreeLLMAPI server URL with --url or FREELLMAPI_URL.");
-    return { baseUrl: await detectFreeLLMApiBaseUrl({ baseUrl: address, port: opts.port, env }) };
+  } else {
+    address = opts.url;
   }
-  return { baseUrl: await detectFreeLLMApiBaseUrl({ baseUrl: opts.url, port: opts.port, env }) };
+  const baseUrl = await detectFreeLLMApiBaseUrl({ baseUrl: address, port: opts.port, env });
+  warnPlainHttp(baseUrl, "FreeLLMAPI");
+  return { baseUrl };
 }
 
 async function maybePickModels(resolved) {
@@ -358,20 +395,23 @@ export async function runCli(argv = process.argv.slice(2), env = process.env, { 
     return result;
   }
   if (opts.command === "restore") {
-    const allowed = ["command", "providerFiles", "positional", "dryRun", "projectDir", "vscodePath"];
-    if (opts.positional.length > 1 || opts.providerFiles.length || Object.keys(opts).some((key) => !allowed.includes(key))) {
-      throw new Error("Use restore [client | backup-file] [--dry-run].");
+    const allowed = ["command", "providerFiles", "positional", "dryRun", "apply", "projectDir", "vscodePath"];
+    if (opts.positional.length > 1 || opts.providerFiles.length
+      || opts.dryRun && opts.apply || Object.keys(opts).some((key) => !allowed.includes(key))) {
+      throw new Error("Use restore [client | backup-file] [--apply | --dry-run].");
     }
     const result = restoreConfiguration({
-      selection: opts.positional[0], projectDir: opts.projectDir, vscodePath: opts.vscodePath, env, home, apply: !opts.dryRun,
+      selection: opts.positional[0], projectDir: opts.projectDir, vscodePath: opts.vscodePath, env, home, apply: Boolean(opts.apply),
     });
     if (result.unavailable) console.log("No previous AgentModelKit configuration was found for this project or user profile.");
     else if (result.alreadyRestored) console.log("The selected configuration is already restored.");
     else {
       console.log(result.dryRun ? "Restore preview" : "Configuration restored");
-      for (const { path, action, backup } of result.actions) {
+      for (const { path, action, backup, kept } of result.actions) {
         console.log(`  ${action} ${path}${backup ? ` from ${backup}` : ""}`);
+        if (!result.dryRun && kept) console.log(`  Kept: ${kept}`);
       }
+      if (result.dryRun) console.log("Nothing was written. Add --apply to restore. Every replaced file is kept as a copy.");
     }
     return result;
   }
@@ -403,7 +443,7 @@ export async function runCli(argv = process.argv.slice(2), env = process.env, { 
 
   const prune = opts.command === "prune";
   if (opts.inlineKey) throw new Error("Use the VS Code model manager to store the key in the editor. Copilot CLI receives apiKey automatically.");
-  if (opts.apply && !prune) throw new Error("--apply is available only with backup, prune or rollback.");
+  if (opts.apply && !prune) throw new Error("--apply is available only with backup, restore, prune or rollback.");
   if (opts.url && opts.port) throw new Error("Choose --url or --port.");
   if (opts.connection && !["local", "remote"].includes(opts.connection)) throw new Error("Use --connection local or remote.");
   if (opts.connection === "remote" && opts.port) throw new Error("Use --url or FREELLMAPI_REMOTE_URL for remote FreeLLMAPI.");
@@ -426,6 +466,7 @@ export async function runCli(argv = process.argv.slice(2), env = process.env, { 
     throw new Error("Use --key-file or a provider environment variable with --no-save-key for OpenCode.");
   }
   const providers = selectProviders(opts);
+  for (const { id, requiresKey, baseUrl } of providers) if (requiresKey && baseUrl) warnPlainHttp(baseUrl, id);
   if ((opts.key || opts.keyFile) && providers.length > 1) throw new Error("Use provider-specific environment variables when selecting multiple providers.");
   const providerIds = providers.map(({ id }) => id);
   if (opts.tiers && !providerIds.includes("opencode")) throw new Error("--tiers applies to OpenCode.");

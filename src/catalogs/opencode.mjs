@@ -20,24 +20,66 @@ export function openCodeBaseUrl(channel, apiType) {
   return `https://opencode.ai/inference/${channel === "go" ? "go/" : ""}${apiPaths[apiType]}`;
 }
 
+// The menu and the removal list print IDs and names, and a control character there would drive the terminal.
+const CONTROL = /[\x00-\x1f\x7f-\x9f]/;
+
+export function displayName(name, id) {
+  return typeof name === "string" && name.trim() && !CONTROL.test(name) ? name : id;
+}
+
 export function modelRows(payload, source) {
   if (!Array.isArray(payload?.data) || payload.data.length === 0 ||
       payload.has_more || payload.next || payload.next_cursor ||
-      payload.data.some((row) => typeof row?.id !== "string" || !row.id.trim()) ||
+      payload.data.some((row) => typeof row?.id !== "string" || !row.id.trim() || CONTROL.test(row.id)) ||
       new Set(payload.data.map((row) => row.id)).size !== payload.data.length) {
     throw new Error(`Missing, incomplete or invalid model list: ${source}`);
   }
   return payload.data;
 }
 
+// fetch reports a refused connection, an unknown host or a redirect only as "fetch failed" and keeps the
+// reason in `cause`, which the CLI does not print. The message carries the host and that reason.
+export async function request(url, options, fetchImpl = globalThis.fetch) {
+  try {
+    return await fetchImpl(url, options);
+  } catch (error) {
+    throw new Error(`Could not reach ${new URL(url).host}: ${error.cause?.message || error.message}`, { cause: error });
+  }
+}
+
+const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
+
+// The timeout limits the wait. This limits the memory, since a server can send a body of any size before the timeout.
+export async function readBody(response, url) {
+  const chunks = [];
+  let size = 0;
+  try {
+    for await (const chunk of response.body ?? []) {
+      size += chunk.length;
+      if (size > MAX_RESPONSE_BYTES) throw new Error(`the response is larger than ${MAX_RESPONSE_BYTES / 1024 / 1024} MiB`);
+      chunks.push(chunk);
+    }
+  } catch (error) {
+    throw new Error(`Could not read the response from ${new URL(url).host}: ${error.message}`, { cause: error });
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function fetchModelRows(url, { apiKey, fetchImpl = globalThis.fetch } = {}) {
-  const response = await fetchImpl(url, {
+  const response = await request(url, {
     signal: AbortSignal.timeout(12000),
     redirect: "error",
     headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
-  });
+  }, fetchImpl);
   if (!response.ok) throw new Error(`HTTP ${response.status} while querying ${new URL(url).host}`);
-  return modelRows(await response.json(), url);
+  const body = await readBody(response, url);
+  let payload;
+  try {
+    payload = JSON.parse(body.toString("utf8"));
+  } catch (error) {
+    throw new Error(`${new URL(url).host} did not return a JSON model list.`, { cause: error });
+  }
+  return modelRows(payload, url);
 }
 
 function normalizeModel(row, channel) {
@@ -55,7 +97,7 @@ function normalizeModel(row, channel) {
   if (![maxInputTokens, maxOutputTokens].every((n) => Number.isSafeInteger(n) && n > 0)) return null;
   return {
     id: row.id,
-    name: row.name || row.id,
+    name: displayName(row.name, row.id),
     apiType,
     toolCalling: row.capabilities?.tools?.supported === true,
     vision: row.modalities?.input?.some((item) => item.startsWith("image/")) ?? false,

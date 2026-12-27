@@ -2,20 +2,23 @@
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $nodeVersion = '24.23.0'
-$sourceUrl = 'https://codeload.github.com/pathbit/AgentModelKit/zip/refs/heads/main'
+# A release writes its version and the SHA-256 of its package into the copy it publishes.
+$kitVersion = ''
+$kitDigest = ''
+$releases = 'https://github.com/pathbit/AgentModelKit/releases'
 $runtimeStage = $null
 $sourceStage = $null
 $exitCode = 1
 $originalPath = $env:Path
 
-function Receive-File([string] $Url, [string] $OutputPath) {
+function Receive-File([string] $Url, [string] $OutputPath, [int] $Redirects = 0) {
     $originalProtocol = [Net.ServicePointManager]::SecurityProtocol
     try {
         if ($PSVersionTable.PSVersion.Major -le 5) {
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         }
         $ProgressPreference = 'SilentlyContinue'
-        Invoke-WebRequest -Uri $Url -OutFile $OutputPath -UseBasicParsing -TimeoutSec 180 -MaximumRedirection 0
+        Invoke-WebRequest -Uri $Url -OutFile $OutputPath -UseBasicParsing -TimeoutSec 180 -MaximumRedirection $Redirects
     } finally {
         [Net.ServicePointManager]::SecurityProtocol = $originalProtocol
     }
@@ -66,6 +69,9 @@ try {
         $kit = $PSScriptRoot
     }
     if ($cli.Count -gt 0 -and $cli[0] -ceq '--') { $cli = @($cli | Select-Object -Skip 1) }
+    if (-not $kit -and -not $kitVersion) {
+        throw "This copy installs no release. Use $releases/latest/download/install.ps1, or pass --source with a checkout."
+    }
 
     if ($env:AMK_BOOTSTRAP_CACHE) {
         $cache = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($env:AMK_BOOTSTRAP_CACHE)
@@ -76,14 +82,10 @@ try {
     }
 
     $node = Get-Command 'node.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    $npm = Get-Command 'npm.cmd' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     $nodeExe = $null
-    if ($node -and $npm) {
+    if ($node) {
         & $node.Source -e 'process.exit(parseInt(process.versions.node,10) < 18 ? 1 : 0)' 2>$null
-        if ($LASTEXITCODE -eq 0) {
-            & $npm.Source --version *> $null
-            if ($LASTEXITCODE -eq 0) { $nodeExe = $node.Source }
-        }
+        if ($LASTEXITCODE -eq 0) { $nodeExe = $node.Source }
     }
     if (-not $nodeExe) {
         $architecture = $env:PROCESSOR_ARCHITEW6432
@@ -97,23 +99,22 @@ try {
                 $platform = 'win-arm64'
                 $expected = 'aae1d7736df4a9ba8d29aa4e15690b067f3444d19c1988ffddc9edfa7e9fc348'
             }
-            default { throw "Automatic Node.js installation is unavailable for Windows architecture '$architecture'. Put Node.js 18+ and npm on PATH." }
+            default { throw "Automatic Node.js installation is unavailable for Windows architecture '$architecture'. Put Node.js 18+ on PATH." }
         }
         $asset = "node-v$nodeVersion-$platform"
         $runtime = Join-Path $cache $asset
         if (-not (Test-Path -LiteralPath $runtime)) {
             $runtimeStage = New-Stage $cache 'node'
             $archive = Join-Path $runtimeStage 'node.zip'
-            [Console]::Error.WriteLine("AgentModelKit: downloading Node.js $nodeVersion LTS and npm for $platform.")
+            [Console]::Error.WriteLine("AgentModelKit: downloading Node.js $nodeVersion LTS for $platform.")
             Receive-File "https://nodejs.org/dist/v$nodeVersion/$asset.zip" $archive
             if ((Get-Sha256 $archive) -ne $expected) {
                 throw 'Node.js archive SHA-256 did not match. It was not extracted.'
             }
             Expand-Zip $archive $runtimeStage
             $extracted = Join-Path $runtimeStage $asset
-            if (-not (Test-Path -LiteralPath (Join-Path $extracted 'node.exe') -PathType Leaf) -or
-                -not (Test-Path -LiteralPath (Join-Path $extracted 'node_modules/npm/bin/npm-cli.js') -PathType Leaf)) {
-                throw 'The Node.js archive did not contain Node.js and npm.'
+            if (-not (Test-Path -LiteralPath (Join-Path $extracted 'node.exe') -PathType Leaf)) {
+                throw 'The Node.js archive did not contain Node.js.'
             }
             try {
                 [IO.Directory]::Move($extracted, $runtime)
@@ -126,22 +127,29 @@ try {
             throw "The Node.js cache is not an ordinary directory at $runtime."
         }
         $nodeExe = Join-Path $runtime 'node.exe'
-        & $nodeExe (Join-Path $runtime 'node_modules/npm/bin/npm-cli.js') --version > $null
+        & $nodeExe --version > $null
         if ($LASTEXITCODE -ne 0) {
-            throw 'The cached Node.js and npm could not run. Choose a fresh AMK_BOOTSTRAP_CACHE.'
+            throw 'The cached Node.js could not run. Choose a fresh AMK_BOOTSTRAP_CACHE.'
         }
         $env:Path = "$runtime$([IO.Path]::PathSeparator)$originalPath"
     }
 
     if (-not $kit) {
+        # The tar of Windows itself. Another tar on PATH may not accept a drive letter.
+        $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+        if (-not (Test-Path -LiteralPath $tar -PathType Leaf)) { throw "Unpacking needs $tar (Windows 10 1803 or later)." }
         $sourceStage = New-Stage $cache 'source'
-        $archive = Join-Path $sourceStage 'source.zip'
-        [Console]::Error.WriteLine('AgentModelKit: downloading PathBit source from GitHub (main).')
-        Receive-File $sourceUrl $archive
-        $expanded = Join-Path $sourceStage 'repository'
-        Expand-Zip $archive $expanded
-        $kit = Join-Path $expanded 'AgentModelKit-main'
-        if (-not (Test-KitSource $kit)) { throw 'The downloaded archive did not contain AgentModelKit.' }
+        $archive = Join-Path $sourceStage 'kit.tgz'
+        [Console]::Error.WriteLine("AgentModelKit: downloading release $kitVersion from GitHub.")
+        # A release asset is served through one redirect to GitHub's file host.
+        Receive-File "$releases/download/v$kitVersion/agentmodelkit-$kitVersion.tgz" $archive 5
+        if ((Get-Sha256 $archive) -ne $kitDigest) {
+            throw "The AgentModelKit $kitVersion package SHA-256 did not match. It was not extracted."
+        }
+        $kit = Join-Path $sourceStage 'package'
+        [void][IO.Directory]::CreateDirectory($kit)
+        & $tar -xzf $archive -C $kit --strip-components=1
+        if ($LASTEXITCODE -ne 0 -or -not (Test-KitSource $kit)) { throw 'The downloaded package did not contain AgentModelKit.' }
     }
     if ($cli.Count -eq 0) {
         if (-not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) { $cli = @('init') }

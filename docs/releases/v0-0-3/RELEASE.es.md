@@ -4,7 +4,7 @@ status: publicado
 
 # AgentModelKit 0.0.3
 
-[Português (Brasil)](RELEASE.md) · [English](RELEASE.en.md) · [Hoja de ruta](../../ROADMAP.es.md)
+[Português (Brasil)](RELEASE.pt-BR.md) · [English](RELEASE.md) · [Hoja de ruta](../../ROADMAP.es.md)
 
 Los archivos README y las guías en portugués, inglés y español incluyen `@0.0.3`, `@latest` y el archivo `agentmodelkit-0.0.3.tgz`. La prueba de empaquetado comprueba estos ejemplos en cada lanzamiento.
 

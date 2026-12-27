@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { backupPaths, commitWrites, isBackupPath, jsonWrite, parseSnapshot, permissionBits, readSnapshot } from "../utils/json.mjs";
+import { commitWrites, freeBackupPath, isBackupPath, jsonWrite, parseSnapshot, permissionBits, readSnapshot } from "../utils/json.mjs";
 
 const posix = process.platform !== "win32";
 const hashPattern = /^[0-9a-f]{64}$/;
@@ -30,8 +30,7 @@ export function vscodeWrites(modelSnapshot, stateSnapshot, modelWrite, stateWrit
     const before = digest(snapshot.content);
     let backup = null;
     if (write.changed && before !== null) {
-      const [first, next] = backupPaths(write.path);
-      write.reservedBackup = fs.lstatSync(first, { throwIfNoEntry: false }) ? next : first;
+      write.reservedBackup = freeBackupPath(write.path);
       backup = path.basename(write.reservedBackup);
     }
     configWrite(write, snapshot);
@@ -41,7 +40,8 @@ export function vscodeWrites(modelSnapshot, stateSnapshot, modelWrite, stateWrit
     };
   });
   const receipt = readSnapshot(receiptPath(modelSnapshot.path));
-  writes.push(configWrite(jsonWrite(receipt, { schemaVersion: 1, profile: modelSnapshot.path, rolledBack: false, files }), receipt));
+  const profile = path.basename(modelSnapshot.path);
+  writes.push(configWrite(jsonWrite(receipt, { schemaVersion: 1, profile, rolledBack: false, files }), receipt));
   return writes;
 }
 
@@ -54,7 +54,9 @@ function readReceipt(receipt, modelPath) {
   if (data === null && receipt.content === null) {
     throw new Error("No verified AgentModelKit transaction is available for this VS Code profile.");
   }
-  if (data?.schemaVersion !== 1 || data.profile !== modelPath || typeof data.rolledBack !== "boolean"
+  // The receipt sits beside its profile. Older ones hold the full path, which a moved folder would not match.
+  if (data?.schemaVersion !== 1 || typeof data.profile !== "string" || path.basename(data.profile) !== path.basename(modelPath)
+    || typeof data.rolledBack !== "boolean"
     || !Array.isArray(data.files) || data.files.length !== 2) invalidReceipt();
   for (const [index, file] of configPaths(modelPath).entries()) {
     const entry = data.files[index];
@@ -74,16 +76,32 @@ function readReceipt(receipt, modelPath) {
   return data;
 }
 
-export function rollbackVSCode(file, { apply = false, skipBackup = false, selectedBackup, updateHistory } = {}) {
+// The receipt of a profile that has no restore history, in the shape of a history with that single run.
+export function historyFromReceipt(file) {
   const modelPath = path.resolve(file);
   const receipt = readSnapshot(receiptPath(modelPath));
   const record = readReceipt(receipt, modelPath);
-  if (selectedBackup && !record.files.some(({ backup }) =>
-    backup && selectedBackup(path.join(path.dirname(modelPath), backup)))) {
-    throw new Error(`The selected backup is absent from the VS Code rollback receipt for ${modelPath}.`);
-  }
+  const files = configPaths(modelPath).flatMap((config, index) => {
+    const { changed, before, after, mode, afterMode, backup } = record.files[index];
+    return changed ? [{
+      file: config,
+      before: { hash: before, mode: posix ? mode : null },
+      after: { hash: after, mode: afterMode },
+      backup: backup && path.join(path.dirname(config), backup),
+    }] : [];
+  });
+  return {
+    schemaVersion: 1, client: "vscode", file: modelPath, restored: record.rolledBack,
+    current: Object.fromEntries(files.map((entry) => [entry.file, record.rolledBack ? entry.before : entry.after])),
+    revisions: [{ at: Math.trunc(fs.statSync(receipt.path).mtimeMs), operation: "receipt", files }],
+  };
+}
+
+export function rollbackVSCode(file, { apply = false, updateHistory } = {}) {
+  const modelPath = path.resolve(file);
+  const receipt = readSnapshot(receiptPath(modelPath));
+  const record = readReceipt(receipt, modelPath);
   if (record.rolledBack) {
-    if (skipBackup) return { path: modelPath, actions: [], dryRun: !apply, alreadyRestored: true };
     throw new Error("The last AgentModelKit transaction for this VS Code profile was already rolled back.");
   }
 
@@ -113,11 +131,10 @@ export function rollbackVSCode(file, { apply = false, skipBackup = false, select
       backups.push({ ...backup, changed: false, watch: true, expectedMode: posix ? backup.mode : undefined });
       content = backup.content;
     }
-    writes.push({ ...snapshot, changed: true, watch: true, next: content, mode: entry.mode, expectedMode, exactMode: posix, skipBackup });
+    writes.push({ ...snapshot, changed: true, watch: true, next: content, mode: entry.mode, expectedMode, exactMode: posix });
     actions.push({ path: snapshot.path, action: content === null ? "remove" : "restore" });
   }
   const mark = configWrite(jsonWrite(receipt, { ...record, rolledBack: true }), receipt);
-  mark.skipBackup = skipBackup;
   const history = updateHistory?.([...writes, mark]) ?? [];
   const outcomes = apply ? commitWrites([...writes, ...backups, mark, ...history]) : [];
   return { path: modelPath, dryRun: !apply, actions, backups: outcomes.flatMap(({ backupPath }) => backupPath ? [backupPath] : []) };

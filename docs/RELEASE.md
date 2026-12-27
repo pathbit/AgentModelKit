@@ -1,42 +1,28 @@
-# Publicação
+# Publishing
 
-[English](RELEASE.en.md) · [Español](RELEASE.es.md)
+[Português (Brasil)](RELEASE.pt-BR.md) · [Español](RELEASE.es.md)
 
-O pacote deste projeto é `@pathbit/agentmodelkit`. Ele tem ciclo próprio de versões, com código na branch `main` e releases por tag. O fluxo valida o código, testa o tarball via npm exec e publica o mesmo arquivo no npmjs, GitHub Packages e GitHub Release.
+This project's package is `@pathbit/agentmodelkit`. It has its own version cycle, with code on the `main` branch and releases by tag. The workflow validates the code, tests the tarball with npm exec and publishes the same file to npmjs, GitHub Packages and GitHub Release.
 
-## Executar o pacote publicado
+How to run the published package, by pinned version, GitHub Release tarball or GitHub Packages: [installation](INSTALL.md).
 
-O [pacote público no npmjs](https://www.npmjs.com/package/@pathbit/agentmodelkit)
-é o caminho principal. O [guia de instalação](../README.md#outras-formas-de-executar)
-mostra como executar com npm, pnpm, Yarn, tarball do GitHub Release ou Git.
-Confira a versão em execução.
+## Before publishing
 
-```console
-npx --yes @pathbit/agentmodelkit@latest --version
-npx --yes @pathbit/agentmodelkit@0.0.3 --version
-npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz --version
-```
+1. Keep code changes on `main` and confirm the CI matrix for the candidate commit.
+2. Update the pinned version in the examples of `docs/INSTALL.md`, `.pt-BR.md` and `.es.md`. Run `npm run check`, `npm test` and `npm run test:package`, which checks those examples. Test the local version with the client versions you intend to support.
+3. In the same commit that raises the version, remove from the guides the marks of unpublished features, such as "from the next version" and "On the `main` branch", in `README.md` and `docs/CLIENTS.md`, in all three languages. In `CHANGELOG.md` and its translations, give the version number to the entry that has none yet. No automated check covers this step, and the README ships inside the package.
+4. Ask for the maintainer's explicit approval before merging a version increase in `package.json`. CI must approve the exact `main` commit before automation creates the tag.
+5. Set the `NPMJS_TOKEN` secret in the AgentModelKit GitHub Actions with an npm token allowed to publish `@pathbit/agentmodelkit`. The npmjs job uses the protected `npmjs` environment.
 
-Com npm 11 ou anterior, omita `--allow-remote=root` no comando do tarball.
+## Tag validation and destinations
 
-GitHub Packages é uma alternativa autenticada. Para usar `@latest` ou uma versão exata pelo GitHub Packages, defina `@pathbit:registry=https://npm.pkg.github.com` no ambiente npm em que vai executar o comando e configure a autenticação. [Como autenticar no GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages).
+Publish stable versions in increasing order. npm updates `latest` by default on every stable publication. After publishing a new stable version, confirm that `npm view @pathbit/agentmodelkit@latest version` returns the published number. Use `npm view @pathbit/agentmodelkit@<version> dist.integrity`, with the release number, to compare that exact version with the integrity of the validated tarball. [npm dist-tag](https://docs.npmjs.com/cli/v11/commands/npm-dist-tag/).
 
-## Antes de publicar
+After an approved push to `main` that raises the version, the [Automatic release tag](https://github.com/pathbit/AgentModelKit/blob/main/.github/workflows/auto-release.yml) workflow creates the tag and dispatches [Release](https://github.com/pathbit/AgentModelKit/blob/main/.github/workflows/release.yml). The workflow checks the tag commit and uses the tarball that the CI of that commit tested and stored. GitHub Packages and GitHub Release receive the same tarball with `GITHUB_TOKEN`. The release also receives `install.sh` and `install.ps1`, which CI stamps with the version and the SHA-256 of the tarball. If the files in [`.github/distribution-paths`](https://github.com/pathbit/AgentModelKit/blob/main/.github/distribution-paths) change without a version increase, the workflow fails.
 
-1. Mantenha as alterações de código na `main` e confirme a matriz de CI para o commit candidato.
-2. Rode `npm run check`, `npm test` e `npm run test:package`. Teste a versão local com as versões dos clientes que pretende suportar.
-3. Solicite aprovação explícita do mantenedor antes de integrar um aumento da versão em `package.json`. O CI precisa aprovar o commit exato da `main` antes de a automação criar a tag.
-4. Configure o segredo `NPMJS_TOKEN` nos GitHub Actions do AgentModelKit com um token npm que tenha permissão para publicar `@pathbit/agentmodelkit`. O job de npmjs usa o ambiente protegido `npmjs`.
+To recover an existing tag, run the `Release` workflow on `main` with `tag`, `expected_commit` and `source_run_id`. Provide the tag, the original SHA and the run that holds the artifact. The workflow checks the source and reuses the validated file.
 
-## Validação da tag e destinos
+If a publication already happened, the workflow compares the integrity of the existing version with that of the tarball. If the file differs, resolve the conflict before continuing. Published versions are immutable. When a job fails after publishing to one destination, rerun the job for the same tag as soon as you fix the cause.
+Before publishing to GitHub, the workflow queries npmjs without credentials and waits for the public tarball. The release confirms the stable selector and compares the declared integrity and the downloaded bytes with the CI artifact. If a newer stable version exists, rerunning an older release only validates its artifact and keeps the version that `latest` points to.
 
-Publique as versões estáveis em ordem crescente. O npm atualiza `latest` por padrão em cada publicação estável. Depois de publicar uma nova versão estável, confirme que `npm view @pathbit/agentmodelkit@latest version` retorna o número publicado. Use `npm view @pathbit/agentmodelkit@0.0.3 dist.integrity`, com o número da release, para comparar a versão exata com a integridade do tarball validado. [npm dist-tag](https://docs.npmjs.com/cli/v11/commands/npm-dist-tag/).
-
-Após um push aprovado na `main` que aumenta a versão, o workflow [Automatic release tag](https://github.com/pathbit/AgentModelKit/blob/main/.github/workflows/auto-release.yml) cria a tag e dispara [Release](https://github.com/pathbit/AgentModelKit/blob/main/.github/workflows/release.yml). O workflow confere o commit da tag e usa o tarball que o CI desse commit testou e armazenou. O GitHub Packages e o GitHub Release recebem o mesmo tarball com o `GITHUB_TOKEN`.
-
-Para recuperar uma tag existente, execute o workflow `Release` na `main` com `tag`, `expected_commit` e `source_run_id`. Informe a tag, o SHA original e a execução que contém o artefato. O fluxo confere a origem e reaproveita o arquivo validado.
-
-Se uma publicação já tiver ocorrido, o workflow compara a integridade da versão existente com a do tarball. Se o arquivo for diferente, trate o conflito antes de seguir. Versões publicadas são imutáveis. Quando um job falhar depois de publicar em um destino, repita o job da mesma tag assim que corrigir a causa.
-Antes de publicar no GitHub, o workflow consulta o npmjs sem credenciais e aguarda o tarball público. A release confirma o seletor estável e compara a integridade declarada e os bytes baixados com o artefato da CI. Se houver uma versão estável mais nova, uma repetição de uma release antiga só valida seu artefato e preserva a versão indicada por `latest`.
-
-[Índice da documentação](README.md)
+[Documentation index](README.md)

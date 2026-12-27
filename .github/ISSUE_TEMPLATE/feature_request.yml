@@ -1,24 +1,24 @@
-name: Sugerir provider ou cliente
-description: Proponha suporte a um novo provider, fluxo OAuth ou editor/CLI.
-title: "[Melhoria]: "
+name: Suggest a provider or client
+description: Propose a new provider, OAuth flow, editor or CLI.
+title: "[Feature]: "
 labels: [enhancement]
 body:
   - type: dropdown
     id: category
     attributes:
-      label: Categoria
+      label: Category
       options:
-        - Novo Provider (ex. OpenRouter, Ollama, Groq)
-        - Novo Cliente / Editor / CLI (ex. Claude Code Desktop, Cursor, Codex)
-        - Autenticação OAuth / Device Flow
-        - Documentação e UX
-        - Outra melhoria
+        - New provider (e.g. OpenRouter, Ollama, Groq)
+        - New client, editor or CLI (e.g. Claude Code Desktop, Cursor, Codex)
+        - OAuth or device flow
+        - Documentation or user experience
+        - Other improvement
     validations:
       required: true
   - type: textarea
     id: details
     attributes:
-      label: Descreva a proposta
-      description: Inclua caminhos de configuração, formato JSON/TOML esperado e links oficiais, se aplicável.
+      label: Describe the proposal
+      description: Include configuration paths, the expected JSON or TOML format and official links when applicable.
     validations:
       required: true

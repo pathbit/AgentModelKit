@@ -1,5 +1,5 @@
-import { readJsonOrNull } from "../utils/json.mjs";
-import { fetchModelRows } from "../catalogs/opencode.mjs";
+import { parseSnapshot, readInput } from "../utils/json.mjs";
+import { displayName, fetchModelRows } from "../catalogs/opencode.mjs";
 
 export function parseEndpoint(input) {
   if (typeof input !== "string" || !/^https?:\/\//i.test(input) || /[\s\\]/.test(input)) {
@@ -19,7 +19,7 @@ function validateModel(model) {
   }
   return {
     id: model.id,
-    name: typeof model.name === "string" ? model.name : model.id,
+    name: displayName(model.name, model.id),
     toolCalling: model.toolCalling === true,
     vision: model.vision === true,
   };
@@ -28,7 +28,9 @@ function validateModel(model) {
 export function loadCustomProviders(files) {
   const providers = new Map();
   for (const file of files) {
-    const config = readJsonOrNull(file);
+    const snapshot = readInput(file);
+    if (snapshot.content === null) throw new Error(`Provider file not found: ${snapshot.path}`);
+    const config = parseSnapshot(snapshot, null);
     if (!/^custom-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(config?.id ?? "") ||
         !Array.isArray(config?.models) || !config.models.length ||
         !["chat-completions", "responses", "messages"].includes(config.apiType ?? "chat-completions") ||
@@ -57,6 +59,7 @@ export function loadCustomProviders(files) {
       id: config.id,
       label,
       requiresKey: config.requiresKey !== false,
+      baseUrl,
       keyFile: `${config.id}.key`,
       envVar: config.id.toUpperCase().replaceAll("-", "_") + "_API_KEY",
       defaultTiers: ["manual"],
@@ -72,7 +75,7 @@ export function loadCustomProviders(files) {
         }
         return {
           providerId: this.id,
-          source: live ? "live" : "manifesto",
+          source: live ? "live" : "manifest",
           groups: selected.length ? [{
             id: this.id,
             label,
@@ -87,7 +90,9 @@ export function loadCustomProviders(files) {
         if (!modelsUrl) throw new Error(`Define modelsUrl in ${file} to check availability.`);
         // Without a key, an authenticated provider could return a restricted view.
         if (this.requiresKey && !apiKey) throw new Error(`Checking ${this.id} requires an API key.`);
-        return new Set((await fetchModelRows(modelsUrl, { apiKey })).map(({ id }) => id));
+        const rows = await fetchModelRows(modelsUrl, { apiKey });
+        // Google's list prefixes every ID with "models/", and its chat endpoint takes the ID with or without it.
+        return new Set(rows.flatMap(({ id }) => [id, id.replace(/^models\//, "")]));
       },
       ownsEndpoint(url) { return url === baseUrl; },
     });

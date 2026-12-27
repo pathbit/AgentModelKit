@@ -33,7 +33,8 @@ function buildProjectProviders(resolved, { projectDefaultKeyRefs, projectKeyRefs
         const entry = previous ?? {
           providerId, groupId, baseURL,
           provider: {
-            name: group.label,
+            // OpenCode has providers of its own with these names, such as "OpenCode Go".
+            name: group.label.startsWith("AgentModelKit:") ? group.label : `AgentModelKit: ${group.label}`,
             package: PACKAGES[api],
             settings: { baseURL, ...(apiKey ? { apiKey } : {}) },
             ...(group.channel === "go" ? { headers: { "x-opencode-session": `ses_${session}` } } : {}),

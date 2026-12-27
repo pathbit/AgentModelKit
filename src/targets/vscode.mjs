@@ -1,12 +1,10 @@
 import { getVSCodeChatModelsPath } from "../utils/paths.mjs";
 import { jsonWrite, parseSnapshot, readSnapshot } from "../utils/json.mjs";
 import { OPEN_CODE_GROUPS } from "../catalogs/opencode.mjs";
-import { applyTarget, assertConfig, shouldRemove } from "./config.mjs";
+import { assertConfig, shouldRemove } from "./config.mjs";
+import { LEGACY_FREE, LEGACY_OPENCODE } from "./legacy.mjs";
 import { vscodeWrites } from "./vscode-rollback.mjs";
 
-// Match the persisted markers from earlier development builds.
-const LEGACY_OPENCODE = "+++++++ CONFIGURACAO OPENCODE +++++++";
-const LEGACY_FREE = "+++++++ CONFIGURACAO FREELLMAPI +++++++";
 const RESERVED_HEADERS = new Set(["authorization", "api-key", "content-type"]);
 const MANAGED_AUTH_HEADERS = new Set(["authorization", "x-api-key"]);
 const apiPath = { "chat-completions": "chat/completions", responses: "responses", messages: "messages" };
@@ -186,9 +184,5 @@ export const vscodeTarget = {
       modelCount: incoming.reduce((count, block) => count + block.models.length, 0),
       removed, merged: opts.dryRun ? undefined : clean,
     };
-  },
-
-  apply(resolvedProviders, opts = {}, env = process.env) {
-    return applyTarget(this, resolvedProviders, opts, env);
   },
 };

@@ -187,14 +187,28 @@ jobs:
           if ! test -f "$archive"; then
             mv "$legacy" "$archive"
           fi
+          # The stamped installers. An artifact built before they were released has none.
+          installers=()
+          for name in install.sh install.ps1; do
+            if test -f "$name"; then installers+=("$name"); fi
+          done
           if gh release view "$RELEASE_TAG" >/dev/null; then
             verify_dir="$(mktemp -d)"
-            gh release download "$RELEASE_TAG" --pattern "$archive" --pattern "$legacy" --dir "$verify_dir"
+            patterns=(--pattern "$archive" --pattern "$legacy")
+            for name in "${installers[@]}"; do patterns+=(--pattern "$name"); done
+            gh release download "$RELEASE_TAG" "${patterns[@]}" --dir "$verify_dir"
             for name in "$archive" "$legacy"; do
               if test -f "$verify_dir/$name"; then
                 cmp "$archive" "$verify_dir/$name"
               fi
             done
+            for name in "${installers[@]}"; do
+              if test -f "$verify_dir/$name"; then
+                cmp "$name" "$verify_dir/$name"
+              else
+                gh release upload "$RELEASE_TAG" "$name"
+              fi
+            done
           else
-            gh release create "$RELEASE_TAG" "$archive" --verify-tag --generate-notes
+            gh release create "$RELEASE_TAG" "$archive" "${installers[@]}" --verify-tag --generate-notes
           fi

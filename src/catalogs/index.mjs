@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { verify } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { buildOpenCodeCatalog, fetchOpenCodeDirectory, OPEN_CODE_GROUPS } from "./opencode.mjs";
+import { buildOpenCodeCatalog, fetchOpenCodeDirectory, OPEN_CODE_GROUPS, readBody, request } from "./opencode.mjs";
 import { commitWrites, jsonWrite, readSnapshot } from "../utils/json.mjs";
 
 export const bundledDir = fileURLToPath(new URL("../../data/", import.meta.url));
@@ -29,7 +29,13 @@ export function loadCuration() {
 
 export function loadCatalog(filename, env = process.env) {
   try {
-    return readCatalog(getCatalogDir(env), filename);
+    const data = readCatalog(getCatalogDir(env), filename);
+    // A cache changed by hand can be valid JSON without the lists every command reads.
+    const complete = filename === OPEN_CODE
+      ? OPEN_CODE_GROUPS.every(({ id }) => Array.isArray(data?.groups?.[id]))
+      : Array.isArray(data?.strategies) && Array.isArray(data.models);
+    if (!complete) throw new Error(`Incomplete catalog: ${filename}`);
+    return data;
   } catch (error) {
     if (error.code !== "ENOENT") throw new Error(`Invalid cache in ${getCatalogDir(env)}. Run catalog update.`, { cause: error });
     return readCatalog(bundledDir, filename);
@@ -37,9 +43,9 @@ export function loadCatalog(filename, env = process.env) {
 }
 
 export async function fetchFreeLLMCatalog(previous, fetchImpl) {
-  const response = await fetchImpl(FREE_LLM_URL, { signal: AbortSignal.timeout(15000), redirect: "error" });
+  const response = await request(FREE_LLM_URL, { signal: AbortSignal.timeout(15000), redirect: "error" }, fetchImpl);
   if (!response.ok) throw new Error(`FreeLLMAPI catalog: HTTP ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = await readBody(response, FREE_LLM_URL);
   const signature = response.headers.get("x-catalog-signature");
   if (!signature || !verify(null, bytes, FREE_LLM_PUBLIC_KEY, Buffer.from(signature, "base64"))) {
     throw new Error("Invalid signature for the FreeLLMAPI monthly catalog.");
@@ -76,12 +82,17 @@ function stamp(previous, next) {
   };
 }
 
-export async function refreshCatalogs({
-  dir = getCatalogDir(), source = "all", dryRun = false, fetchImpl = globalThis.fetch,
-} = {}) {
+export function catalogSource(source = "all") {
   if (!["all", "opencode", "freellmapi"].includes(source)) {
     throw new Error("Invalid source. Use opencode, freellmapi or all.");
   }
+  return source;
+}
+
+export async function refreshCatalogs({
+  dir = getCatalogDir(), source = "all", dryRun = false, fetchImpl = globalThis.fetch,
+} = {}) {
+  catalogSource(source);
   const files = source === "all" ? [OPEN_CODE, FREE_LLM] : [source === "opencode" ? OPEN_CODE : FREE_LLM];
   const plans = await Promise.all(files.map(async (file) => {
     const snapshot = readSnapshot(path.join(dir, file));
@@ -99,7 +110,8 @@ export async function refreshCatalogs({
       : await fetchFreeLLMCatalog(readCatalog(bundledDir, file), fetchImpl);
     return jsonWrite(snapshot, stamp(previous ?? {}, data), { mode: dir === bundledDir ? 0o644 : 0o600 });
   }));
-  const results = dryRun ? plans : commitWrites(plans);
+  // The catalogs are public data, and the bundled ones are tracked in this repository.
+  const results = dryRun ? plans : commitWrites(plans, { gitIgnore: false });
   return results.map((result) => ({
     path: result.path,
     changed: result.changed,

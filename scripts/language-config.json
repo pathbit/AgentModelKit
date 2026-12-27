@@ -1,0 +1,42 @@
+{
+  "name": "AgentModelKit",
+  "layout": [
+    {
+      "source": ".github/PULL_REQUEST_TEMPLATE.md",
+      "translation": ".github/PULL_REQUEST_TEMPLATE/{lang}.md"
+    }
+  ],
+  "_vendored": "The AgentDevKit hub is vendored and still Portuguese: front-matter statuses and its sync command keep its names.",
+  "vendored": [
+    ".pbai4devs/**"
+  ],
+  "allowed_strings": [
+    "aprovado",
+    "planejado",
+    "publicado"
+  ],
+  "allowed_lines": [
+    {
+      "files": "**/*.md",
+      "pattern": "^status:[ \\t]*(?:aprovado|planejado|publicado)[ \\t]*$"
+    },
+    {
+      "files": "**/*.md",
+      "pattern": "^node \\.pbai4devs/scripts/sincronizar-agentes/SCRIPT\\.mjs(?: --check)?$"
+    }
+  ],
+  "_legacy": "Markers that early builds wrote into user profiles. The kit still finds its entries by them.",
+  "legacy_files": [
+    "src/targets/legacy.mjs",
+    "tests/legacy*.test.mjs",
+    "tests/fixtures/legacy/**"
+  ],
+  "legacy_names": [
+    "+++++++ CONFIGURACAO OPENCODE +++++++",
+    "+++++++ CONFIGURACAO FREELLMAPI +++++++",
+    "+++++++ OPENCODE GO (PLANO GO) +++++++",
+    "+++++++ OPENCODE FREE (GRATIS NO GO) +++++++",
+    "+++++++ OPENCODE PAYG (PAY-AS-YOU-GO) +++++++",
+    "+++++++ FREELLMAPI (100% GRATIS SMART ROUTER) +++++++"
+  ]
+}

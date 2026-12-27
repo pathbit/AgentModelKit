@@ -1,10 +1,10 @@
 import path from "node:path";
 import { getKeyFilePath } from "./utils/paths.mjs";
-import { commitWrites, readSnapshot } from "./utils/json.mjs";
+import { commitWrites, readInput, readSnapshot } from "./utils/json.mjs";
 import { promptText } from "./ui/prompts.mjs";
 
-function readKeyFile(filePath, required) {
-  const snapshot = readSnapshot(filePath);
+function readKeyFile(filePath, required, read = readSnapshot) {
+  const snapshot = read(filePath);
   if (snapshot.content === null && !required) return null;
   const key = snapshot.content?.toString("utf8").trim();
   if (!key) throw new Error(`Missing or empty key in ${filePath}`);
@@ -27,7 +27,7 @@ export async function resolveProviderApiKey(provider, opts = {}, env = process.e
   let apiKey = opts.key?.trim();
   let source = "cli-flag";
   if (!apiKey && opts.keyFile) {
-    apiKey = readKeyFile(path.resolve(opts.keyFile), true);
+    apiKey = readKeyFile(path.resolve(opts.keyFile), true, readInput);
     source = "key-file";
   }
   if (!apiKey && env[provider.envVar]?.trim()) {
@@ -46,7 +46,10 @@ export async function resolveProviderApiKey(provider, opts = {}, env = process.e
     if (opts.optional) return { apiKey: null, write: null };
     throw new Error(`Missing API key for '${provider.id}'. Use --key-file, ${provider.envVar} or --key.`);
   }
-  if (/[\r\n\0]/.test(apiKey)) throw new Error(`Invalid API key for '${provider.id}'.`);
+  // A key travels in a request header, which takes neither control characters nor characters above U+00FF.
+  if (/[\x00-\x1f\x7f]|[^\x00-\xff]/.test(apiKey)) {
+    throw new Error(`Invalid API key for '${provider.id}': it holds a character that no request header accepts, often an invisible one copied with the key.`);
+  }
   const write = opts.noSaveKey ? null : planKeyFile(savedPath, apiKey);
   if (write && !opts.deferWrite) commitWrites([write]);
   return { apiKey, source, keyFilePath: savedPath, write, savedTo: write?.changed ? savedPath : null };

@@ -1,17 +1,17 @@
 ---
-description: Experiência de configuração da CLI.
+description: CLI setup experience.
 status: aprovado
 ---
 
-# Experiência no terminal
+# Terminal experience
 
-[English](UX.en.md) · [Español](UX.es.md) · [Requisitos](PRD.md)
+[Português (Brasil)](UX.pt-BR.md) · [Español](UX.es.md) · [Requirements](PRD.md)
 
-1. Escolha o provider e marque os clientes com **Espaço**. Use **A** para marcar ou limpar todos e **Enter** para confirmar. O menu exige pelo menos um cliente.
-2. Quando necessário, informe o plano, a URL e os modelos. Digite a chave no prompt protegido, ou use uma variável de ambiente ou `--key-file`.
-3. A saída mostra os clientes afetados, os arquivos gerados e os caminhos dos backups. Use `--dry-run` para ver o que mudaria. Em automações, informe as escolhas e use `--yes` como opção da CLI.
-4. Um erro de pré-validação informa o arquivo ou a opção que precisa ser corrigida. Consulte [clientes e backups](CLIENTS.md) para localizar os perfis.
+1. Choose the provider and mark the clients with **Space**. Use **A** to mark or clear all and **Enter** to confirm. The menu requires at least one client.
+2. When needed, enter the plan, the URL and the models. Type the key at the hidden prompt, or use an environment variable or `--key-file`.
+3. The output shows the affected clients, the generated files and the backup paths. Use `--dry-run` to see what would change. In automation, pass your choices and use `--yes` as a CLI option.
+4. A preflight error names the file or option to fix. See [clients and backups](CLIENTS.md) to locate the profiles.
 
-Verifique o menu com [os exemplos](../README.md#início-rápido) e [os testes](https://github.com/pathbit/AgentModelKit/blob/main/tests/README.md). A matriz usa testes automatizados de seleção e gravação. A revisão em terminal real é registrada por cliente e por versão.
+Check the menu with [the examples](../README.md#quick-start) and [the tests](../CONTRIBUTING.md#environment). The matrix uses automated selection and write tests. Real terminal review is recorded per client and version.
 
-Base aprovada pelo mantenedor em 25 de novembro de 2026 para a entrega da `0.0.2`.
+The maintainer approved this baseline on November 25, 2026 for the `0.0.2` delivery.

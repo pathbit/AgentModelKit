@@ -1,49 +1,49 @@
-name: Report a bug (English)
-description: Report a problem with steps to reproduce it.
+name: Relatar um problema (Português)
+description: Informe uma falha com passos para reproduzi-la.
 title: "[Bug]: "
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Read the [documentation](https://github.com/pathbit/AgentModelKit/blob/main/docs/README.en.md).
-        Remove API keys, tokens and personal paths before submitting.
+        Consulte a [documentação](https://github.com/pathbit/AgentModelKit/blob/main/docs/README.pt-BR.md) e remova qualquer API key,
+        arquivo `.key`, token ou caminho pessoal antes de enviar.
   - type: input
     id: version
     attributes:
-      label: AgentModelKit and Node.js versions
+      label: Versão do AgentModelKit e Node.js
       placeholder: "AgentModelKit 0.0.1, Node.js 22.x"
     validations:
       required: true
   - type: input
     id: system
     attributes:
-      label: Operating system
-      placeholder: "Windows 11 x64, macOS arm64 or Ubuntu 24.04 x64"
+      label: Sistema operacional
+      placeholder: "Windows 11 x64, macOS arm64 ou Ubuntu 24.04 x64"
     validations:
       required: true
   - type: input
     id: client_provider
     attributes:
-      label: Affected provider and client
+      label: Provider e cliente afetados
       placeholder: "opencode (payg) / freellmapi -> copilot-cli, vscode"
     validations:
       required: true
   - type: textarea
     id: command
     attributes:
-      label: Command run
+      label: Comando executado
       render: text
     validations:
       required: true
   - type: textarea
     id: expected_actual
     attributes:
-      label: Expected and observed behavior
+      label: Comportamento esperado vs observado
     validations:
       required: true
   - type: textarea
     id: doctor_output
     attributes:
-      label: agentmodelkit doctor output with secrets removed (optional)
+      label: Saída de `agentmodelkit doctor` (opcional, sem segredos)
       render: text

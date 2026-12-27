@@ -163,6 +163,10 @@ test("freellmapiProvider defaults to clean auto-only router mode and supports st
 
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}/v1`;
+  // The probe of a port gives up after 600 ms, and then settles on "localhost". A busy machine can take longer.
+  const { fetch } = globalThis;
+  globalThis.fetch = (url, options) => fetch(url, { ...options, signal: undefined });
+  t.after(() => { globalThis.fetch = fetch; });
 
   // 1) Default clean router-only mode ("auto" = 1 model, dynamic port detected!)
   const autoOnly = await freellmapiProvider.resolve({ port, apiKey: "freellmapi-secret-1", env });
@@ -252,6 +256,21 @@ test("freellmapiProvider defaults to clean auto-only router mode and supports st
   assert.equal(vscFreeBlock.models.length, 1);
   assert.equal(vscFreeBlock.models[0].id, "auto");
   assert.equal(vscFreeBlock.models[0].url, `${baseUrl}/chat/completions`);
+});
+
+test("terminal control characters from a model server never reach an ID or a name", async () => {
+  const answer = (data) => async () => new Response(JSON.stringify({ data }));
+  const escape = "\u001b]0;title\u0007\u001b[2J";
+  await assert.rejects(
+    fetchFreeLLMApiModels("http://127.0.0.1:3001/v1", "fixture", answer([{ id: "good" }, { id: `bad${escape}` }])),
+    /invalid model list/,
+  );
+  const models = await fetchFreeLLMApiModels("http://127.0.0.1:3001/v1", "fixture", answer([
+    { id: "plain", name: "Plain Model" }, { id: "painted", name: `Painted${escape}` },
+    { id: "typed", name: { text: "object" } }, { id: "csi", name: "C1\u009b2J" },
+  ]));
+  assert.deepEqual(models.map(({ id, name }) => [id, name]),
+    [["plain", "Plain Model"], ["painted", "painted"], ["typed", "typed"], ["csi", "csi"]]);
 });
 
 test("explicit ready discovery fails on an offline server", async () => {
@@ -403,4 +422,26 @@ test("named remote FreeLLMAPI chooses its configured address and keeps local cre
   await runCli(["freellmapi", "copilot", "--connection", "remote", "--yes"], remoteEnv);
   const copilot = JSON.parse(fs.readFileSync(path.join(copilotHome, "providers.json"), "utf8"));
   assert.equal(copilot.providers[0].apiKey, remoteKey);
+});
+
+test("--port names the local server even when the environment sets a FreeLLMAPI URL", async (t) => {
+  const { root, env, copilotHome } = makeTempEnv();
+  const server = http.createServer((request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    response.end(JSON.stringify({ data: [{ id: "auto" }] }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const { port } = server.address();
+  for (const variable of ["FREELLMAPI_URL", "FREELLMAPI_BASE_URL"]) {
+    fs.rmSync(copilotHome, { recursive: true, force: true });
+    await runCli(["freellmapi", "copilot", "--port", String(port), "--yes"],
+      { ...env, FREELLMAPI_API_KEY: "local-fixture-key", [variable]: "http://127.0.0.1:9/v1" });
+    const { providers } = JSON.parse(fs.readFileSync(path.join(copilotHome, "providers.json"), "utf8"));
+    assert.equal(providers[0].baseUrl, `http://127.0.0.1:${port}/v1`, variable);
+  }
 });

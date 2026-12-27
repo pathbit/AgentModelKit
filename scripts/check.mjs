@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateBundledCatalogs } from "../src/catalogs/index.mjs";
+import { anchorsOf, hasAnchor, projectDocs, relativeLinks } from "./docs.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -18,10 +20,10 @@ const REQUIRED_PATHS = [
   ".env.example",
   ".npmrc",
   ".github/ISSUE_TEMPLATE/bug_report.yml",
-  ".github/ISSUE_TEMPLATE/bug_report_en.yml",
+  ".github/ISSUE_TEMPLATE/bug_report_pt-BR.yml",
   ".github/ISSUE_TEMPLATE/bug_report_es.yml",
   ".github/ISSUE_TEMPLATE/feature_request.yml",
-  ".github/ISSUE_TEMPLATE/feature_request_en.yml",
+  ".github/ISSUE_TEMPLATE/feature_request_pt-BR.yml",
   ".github/ISSUE_TEMPLATE/feature_request_es.yml",
   ".github/ISSUE_TEMPLATE/config.yml",
   ".github/PULL_REQUEST_TEMPLATE.md",
@@ -29,13 +31,14 @@ const REQUIRED_PATHS = [
   ".github/workflows/release.yml",
   ".github/workflows/update-catalogs.yml",
   "src/agentmodelkit.mjs",
+  "src/cli.mjs",
   "src",
-  "src/README.md",
   "src/ui/prompts.mjs",
   "docs",
   "docs/README.md",
   "tests",
-  "tests/README.md",
+  "tests/cli.test.mjs",
+  "tests/prompts.test.mjs",
   "data/opencode-catalog.json",
   "data/freellmapi-catalog.json",
   "data/curation.json",
@@ -55,6 +58,12 @@ const REQUIRED_PATHS = [
 for (const rel of REQUIRED_PATHS) {
   const full = path.join(root, rel);
   assert.ok(fs.existsSync(full), `Missing required file or directory: ${rel}`);
+}
+
+// The entry points live in src/, and generated or secret files never live at the repository root.
+const FORBIDDEN_PATHS = ["bin", ".env", "opencode.key", "freellmapi.key", "providers.json", "chatLanguageModels.json"];
+for (const rel of FORBIDDEN_PATHS) {
+  assert.ok(!fs.existsSync(path.join(root, rel)), `Sensitive or generated path must not live at the repository root: ${rel}`);
 }
 
 const JSON_FILES = [
@@ -79,9 +88,9 @@ for (const rel of JSON_FILES) {
 
 validateBundledCatalogs();
 
-const vsSample = JSON.parse(
-  fs.readFileSync(path.join(root, "examples/vscode.chatLanguageModels.free.json"), "utf8")
-);
+const vsSampleText = fs.readFileSync(path.join(root, "examples/vscode.chatLanguageModels.free.json"), "utf8");
+const vsSample = JSON.parse(vsSampleText);
+assert.ok(vsSampleText.includes('"customendpoint"'), "The VS Code example must use the customendpoint vendor");
 const validVendors = new Set([
   "agent-host-claude",
   "agent-host-codex",
@@ -101,55 +110,41 @@ for (const block of vsSample) {
   assert.ok(validVendors.has(block.vendor), `Invalid vendor in the VS Code example: ${block.vendor}`);
 }
 
-function collectDefaultDocs(directory) {
-  return fs.readdirSync(path.join(root, directory), { withFileTypes: true }).flatMap((entry) => {
-    const relative = path.join(directory, entry.name);
-    if (entry.isDirectory()) return collectDefaultDocs(relative);
-    if (entry.isFile() && entry.name.endsWith(".md") && !/\.(en|es)\.md$/.test(entry.name)) return [relative];
-    return [];
-  });
+const MD_FILES = projectDocs(root);
+
+const read = (file) => fs.readFileSync(file, "utf8");
+const anchorCache = new Map();
+function anchorsIn(file) {
+  if (!anchorCache.has(file)) anchorCache.set(file, anchorsOf(read(file)));
+  return anchorCache.get(file);
 }
 
-const DEFAULT_DOCS = [
-  "README.md",
-  "CONTRIBUTING.md",
-  "CHANGELOG.md",
-  "src/README.md",
-  "data/README.md",
-  "tests/README.md",
-  "examples/README.md",
-  ...collectDefaultDocs("docs"),
-];
-
-const MD_FILES = [
-  ...DEFAULT_DOCS.flatMap((file) => [
-    file, file.replace(/\.md$/, ".en.md"), file.replace(/\.md$/, ".es.md"),
-  ]),
-  ".github/PULL_REQUEST_TEMPLATE.md",
-  ".github/PULL_REQUEST_TEMPLATE/en.md",
-  ".github/PULL_REQUEST_TEMPLATE/es.md",
-];
-
 let checkedLinks = 0;
+let checkedAnchors = 0;
 for (const rel of MD_FILES) {
   const filePath = path.join(root, rel);
   assert.ok(fs.existsSync(filePath), `Missing documentation: ${rel}`);
-  const raw = fs.readFileSync(filePath, "utf8").replace(/```[\s\S]*?```/g, "");
-  for (const match of raw.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
-    const target = match[1];
-    if (/^(https?:|mailto:|#)/.test(target)) continue;
-    const cleanTarget = target.split("#")[0];
-    if (!cleanTarget) continue;
-    const resolved = path.resolve(path.dirname(filePath), cleanTarget);
-    assert.ok(fs.existsSync(resolved), `Broken link in ${rel}: ${target}`);
-    checkedLinks++;
+  for (const { target, file, fragment } of relativeLinks(read(filePath))) {
+    const resolved = file ? path.resolve(path.dirname(filePath), file) : filePath;
+    if (file) {
+      assert.ok(fs.existsSync(resolved), `Broken link in ${rel}: ${target}`);
+      checkedLinks++;
+    }
+    if (fragment && resolved.endsWith(".md")) {
+      assert.ok(hasAnchor(anchorsIn(resolved), fragment), `Broken anchor in ${rel}: ${target}`);
+      checkedAnchors++;
+    }
   }
 }
 
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 assert.equal(pkg.type, "module");
-assert.ok(pkg.bin?.agentmodelkit, "package.json must declare bin.agentmodelkit");
+assert.deepEqual(pkg.bin, { agentmodelkit: "src/agentmodelkit.mjs", amk: "src/agentmodelkit.mjs" });
+
+// Portuguese stays in translations and legacy modules, and every document has its pt-BR and es copies.
+const language = spawnSync(process.execPath, [path.join(root, "scripts/check-language.mjs"), root], { stdio: "inherit" });
+assert.equal(language.status, 0, "The language check failed. Its findings are listed above.");
 
 console.log(
-  `check OK: ${REQUIRED_PATHS.length} required paths, ${JSON_FILES.length} JSON files, ${MD_FILES.length} documents and ${checkedLinks} Markdown links verified.`
+  `check OK: ${REQUIRED_PATHS.length} required paths, ${JSON_FILES.length} JSON files, ${MD_FILES.length} documents, ${checkedLinks} Markdown links and ${checkedAnchors} anchors verified.`
 );

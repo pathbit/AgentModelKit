@@ -1,22 +1,16 @@
 import { getCopilotProvidersPath } from "../utils/paths.mjs";
 import { jsonWrite, parseSnapshot, readSnapshot } from "../utils/json.mjs";
-import { applyTarget, assertConfig, shouldRemove } from "./config.mjs";
+import { assertConfig, shouldRemove } from "./config.mjs";
+import { LEGACY_COPILOT_GROUPS } from "./legacy.mjs";
 
 const MARKER = "AgentModelKit:";
-// Match the persisted markers from earlier development builds.
-const legacyGroups = {
-  "opencode-go": ["opencode", "+++++++ OPENCODE GO (PLANO GO) +++++++"],
-  "opencode-free-go": ["opencode", "+++++++ OPENCODE FREE (GRATIS NO GO) +++++++"],
-  "opencode-payg": ["opencode", "+++++++ OPENCODE PAYG (PAY-AS-YOU-GO) +++++++"],
-  freellmapi: ["freellmapi", "+++++++ FREELLMAPI (100% GRATIS SMART ROUTER) +++++++"],
-};
 
 function owner(provider) {
   if (provider?._comment?.startsWith?.(MARKER)) {
     const [providerId, groupId] = provider._comment.slice(MARKER.length).split("/");
     if (providerId && groupId) return { providerId, groupId };
   }
-  const legacy = Object.hasOwn(legacyGroups, provider?.name) ? legacyGroups[provider.name] : null;
+  const legacy = Object.hasOwn(LEGACY_COPILOT_GROUPS, provider?.name) ? LEGACY_COPILOT_GROUPS[provider.name] : null;
   return legacy && provider._comment === legacy[1]
     ? { providerId: legacy[0], groupId: provider.name, legacy: true }
     : null;
@@ -77,7 +71,7 @@ export const copilotCliTarget = {
   description: "Configures providers.json in GitHub Copilot CLI.",
 
   plan(resolvedProviders, opts = {}, env = process.env) {
-    const snapshot = readSnapshot(opts.copilotProvidersPath || getCopilotProvidersPath(env));
+    const snapshot = readSnapshot(getCopilotProvidersPath(env));
     const existing = parseSnapshot(snapshot, {});
     assertConfig(existing && typeof existing === "object" && !Array.isArray(existing) &&
       [existing.providers, existing.models].every((items) => items === undefined ||
@@ -151,9 +145,5 @@ export const copilotCliTarget = {
       selection: incoming.models.map(({ provider, id }) => ({ provider, id, selection: `${provider}/${id}` })),
       merged: opts.dryRun ? undefined : merged,
     };
-  },
-
-  apply(resolvedProviders, opts = {}, env = process.env) {
-    return applyTarget(this, resolvedProviders, opts, env);
   },
 };

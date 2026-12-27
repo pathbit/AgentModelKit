@@ -1,10 +1,10 @@
-# Exemplos
+# Examples
 
-[English](README.en.md) · [Español](README.es.md)
+[Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-- [Manifesto para um servidor Ollama](provider.local.example.json). Use com `add --provider-file` e ajuste os IDs para os modelos do seu servidor.
-- [Configuração do FreeLLMAPI no Copilot CLI](copilot.providers.free.json). Use uma chave do seu servidor antes de usar o exemplo.
-- [Configuração do FreeLLMAPI no VS Code](vscode.chatLanguageModels.free.json). Configure a chave no editor de modelos.
-- [FreeLLMAPI dentro do OpenCode](opencode.freellmapi.json). Exemplo de integração manual no cliente OpenCode.
+- [Manifest for an Ollama server](provider.local.example.json). Use it with `add --provider-file` and adjust the model IDs for your server.
+- [FreeLLMAPI configuration for Copilot CLI](copilot.providers.free.json). Enter the key for your server before using the example.
+- [FreeLLMAPI configuration for VS Code](vscode.chatLanguageModels.free.json). Configure the key in the model manager.
+- [FreeLLMAPI in OpenCode](opencode.freellmapi.json). This is a manual integration example for the OpenCode client.
 
-[Índice da documentação](../docs/README.md)
+[Documentation index](../docs/README.md)

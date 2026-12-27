@@ -4,7 +4,7 @@ status: publicado
 
 # AgentModelKit 0.0.2
 
-[Português (Brasil)](RELEASE.md) · [English](RELEASE.en.md) · [Hoja de ruta](../../ROADMAP.es.md)
+[Português (Brasil)](RELEASE.pt-BR.md) · [English](RELEASE.md) · [Hoja de ruta](../../ROADMAP.es.md)
 
 ## Alcance de la entrega
 

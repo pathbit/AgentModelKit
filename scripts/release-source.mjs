@@ -101,7 +101,12 @@ export async function autoRelease({ runId, commit, pkg, previous, request, sleep
   if (main?.object?.sha !== commit && !sourcesMatch(commit, main?.object?.sha)) return "Main has advanced.";
   const tag = `v${version}`;
   let marked = await tagCommit(request, tag);
-  if (marked && marked !== commit && version === before) return "Version already marked.";
+  if (marked && marked !== commit && version === before) {
+    // What changed under a published version would never reach anyone.
+    requireCondition(sourcesMatch(marked, commit), `Distribution files changed since ${tag} (${marked.slice(0, 7)}), `
+      + "but the version did not. Raise it in package.json and add it to CHANGELOG.md.");
+    return "Version already marked.";
+  }
   if (!marked) {
     const refs = await request("GET", `${api}/git/matching-refs/tags/v`);
     requireCondition(Array.isArray(refs) && !refs.some(({ ref }) => {

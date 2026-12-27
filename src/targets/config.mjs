@@ -1,5 +1,3 @@
-import { commitWrites } from "../utils/json.mjs";
-
 export function describeApply(result, dryRun, outcomes = []) {
   const { write, writes, ...details } = result;
   return {
@@ -8,11 +6,6 @@ export function describeApply(result, dryRun, outcomes = []) {
     changed: writes.some((plan) => plan.changed),
     backupPath: outcomes.find((item) => item.path === write.path)?.backupPath ?? null,
   };
-}
-
-export function applyTarget(target, resolvedProviders, opts, env) {
-  const plan = target.plan(resolvedProviders, opts, env);
-  return describeApply(plan, Boolean(opts.dryRun), opts.dryRun ? [] : commitWrites(plan.writes));
 }
 
 export function shouldRemove(opts, ownership, id, url) {

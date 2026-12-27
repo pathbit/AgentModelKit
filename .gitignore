@@ -1,4 +1,4 @@
-# Logs e diagnósticos
+# Logs and diagnostics
 logs/
 *.log
 npm-debug.log*
@@ -6,7 +6,7 @@ yarn-debug.log*
 yarn-error.log*
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
-# Cobertura e caches Node.js
+# Coverage and Node.js caches
 coverage/
 *.lcov
 .nyc_output/
@@ -15,13 +15,14 @@ node_modules/
 .node_repl_history
 *.tsbuildinfo
 
-# Artefatos de build e empacotamento
+# Build and packaging artifacts
 dist/
 out/
 .output/
 *.tgz
+catalog-update.patch
 
-# Variáveis de ambiente e segredos locais
+# Environment variables and local secrets
 .env
 .env.*
 !.env.example
@@ -36,7 +37,7 @@ credentials.json
 *.local.yml
 *.bak
 
-# Artefatos de sistema operacional e editores
+# Operating system and editor artifacts
 .DS_Store
 ._*
 Thumbs.db
@@ -45,7 +46,7 @@ Desktop.ini
 *.swo
 *~
 
-# Pastas temporárias e de experimentos locais
+# Temporary and local experiment folders
 /.[Aa][Gg][Ee][Nn][Tt]-[Tt][Ee][Ss][Tt][Ss]/
 **/[Tt][Mm][Pp]/
 **/[Tt][Ee][Mm][Pp]/

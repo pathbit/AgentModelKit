@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 export const permissionBits = 0o7777;
-const backupSuffix = "-pbai4devs.bak";
+export const backupSuffix = "-pbai4devs.bak";
 const versionedBackupSuffix = /^\.[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:-pbai4devs)?\.bak$/;
 
 const fileIdentity = ({ dev, ino, birthtimeNs }) => ({ dev, ino, birthtimeNs });
@@ -48,7 +48,7 @@ function checkDirectory({ logical, physical, identity }, checkAlias = true) {
     || (checkAlias && pathKey(realDirectory(logical)) !== pathKey(physical))) throw directoryChanged(logical);
 }
 
-function bindDirectory(route, created) {
+function bindDirectory(route, created, mode) {
   let physical = route.anchor;
   let identity = route.identity;
   checkDirectory({ logical: route.ancestor, physical, identity });
@@ -57,7 +57,7 @@ function bindDirectory(route, created) {
     physical = path.join(physical, component);
     if (!created.has(physical)) {
       try {
-        fs.mkdirSync(physical, { mode: 0o700 });
+        fs.mkdirSync(physical, { mode });
       } catch (error) {
         if (error.code === "EEXIST") throw directoryChanged(route.logical);
         throw error;
@@ -107,12 +107,23 @@ export function readSnapshot(filePath) {
   return { path: resolved, route, ...snapshot };
 }
 
+// A file named as input is only read, so a link to it is followed. Container secrets are mounted as links.
+export function readInput(filePath) {
+  let target = path.resolve(filePath);
+  try {
+    target = fs.realpathSync.native(target);
+  } catch (error) {
+    if (error.code !== "ENOENT" && error.code !== "ENOTDIR" && error.code !== "ELOOP") throw error;
+  }
+  return readSnapshot(target);
+}
+
 export function parseSnapshot(snapshot, fallback) {
   if (snapshot.content === null) return fallback;
   try {
     return JSON.parse(snapshot.content.toString("utf8").replace(/^\uFEFF/, ""));
   } catch {
-    throw new Error(`Invalid JSON in ${snapshot.path}. Fix the file before continuing.`);
+    throw new Error(`Invalid JSON in ${snapshot.path}. AgentModelKit reads strict JSON, without comments or trailing commas. Fix the file before continuing.`);
   }
 }
 
@@ -167,6 +178,78 @@ export function backupPaths(file) {
 
 export const manualCopyReceiptPath = (backup) => `${backup}.agentmodelkit.restore.local.json`;
 
+// The name for the next copy of a file. A note left beside a deleted copy still holds the usual one.
+export function freeBackupPath(file) {
+  const [first, versioned] = backupPaths(file);
+  return pathStat(first) || pathStat(manualCopyReceiptPath(first)) ? versioned : first;
+}
+
+// The note beside a copy names the original file and the bytes it held.
+export function copyNote(backup, file, { content, mode }, extra) {
+  const note = readSnapshot(manualCopyReceiptPath(backup));
+  const hash = createHash("sha256").update(content).digest("hex");
+  return {
+    ...jsonWrite(note, { schemaVersion: 1, file: path.basename(file), hash, mode, ...extra }),
+    watch: true, createOnly: true,
+  };
+}
+
+// Copies and records can carry keys and machine paths, so a Git work tree that receives one ignores them.
+const ignorePatterns = [
+  `*${backupSuffix}`, "opencode.json*.bak", "agentmodelkit-models.json*.bak",
+  "*.agentmodelkit.restore.local.json", "*.agentmodelkit.rollback.json",
+];
+const copyOrRecord = /(?:-pbai4devs\.bak|\.agentmodelkit\.(?:restore\.local|rollback)\.json)$/;
+
+function insideGitTree(directory) {
+  if (directory.split(path.sep).includes(".git")) return false;
+  for (let current = directory; ; current = path.dirname(current)) {
+    if (pathStat(path.join(current, ".git"))) return true;
+    if (current === path.dirname(current)) return false;
+  }
+}
+
+// An ignore file that cannot be edited, such as a link, is reported and never stops the write.
+function ignorePlan(directory) {
+  const file = path.join(directory, ".gitignore");
+  const skip = (reason) => {
+    console.warn(`Warning: ${file} was not updated because ${reason}. Keep the copies beside it out of Git.`);
+    return null;
+  };
+  let snapshot;
+  try {
+    snapshot = readSnapshot(file);
+  } catch {
+    return skip("it cannot be read as a regular file");
+  }
+  const text = snapshot.content?.toString("utf8") ?? "";
+  const lines = new Set(text.split("\n").map((line) => line.trim()));
+  const missing = ignorePatterns.filter((pattern) => !lines.has(pattern));
+  if (!missing.length) return null;
+  // Windows refuses to replace a read-only file, which would fail the whole write.
+  if (snapshot.mode !== null && !(snapshot.mode & 0o200)) return skip("it is read-only");
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const added = ["# AgentModelKit: configuration copies and their records", ...missing, ""].join(eol);
+  return {
+    ...snapshot,
+    path: file,
+    next: Buffer.concat([snapshot.content ?? Buffer.alloc(0), Buffer.from(!text || text.endsWith("\n") ? added : eol + added)]),
+    mode: snapshot.mode ?? 0o644, expectedMode: snapshot.mode ?? undefined, exactMode: snapshot.content !== null,
+    changed: true, createOnly: snapshot.content === null, skipBackup: true,
+  };
+}
+
+function ignorePlans(participants, directories) {
+  const receiving = participants.filter((plan) => plan.changed
+    && (!plan.skipBackup && plan.content !== null || plan.next && copyOrRecord.test(plan.path)));
+  const present = new Set(participants.map((plan) => pathKey(plan.path)));
+  return [...new Set(receiving.map((plan) => path.dirname(plan.path)))]
+    // An ignore file that is itself being copied or restored stays with that operation.
+    .filter((logical) => !present.has(pathKey(path.join(logical, ".gitignore"))))
+    .filter((logical) => insideGitTree(directories.get(logical).physical))
+    .map(ignorePlan).filter(Boolean);
+}
+
 function storeBackup({ plan, target, directory, reservedBackup }, canonical) {
   if (plan.content === null) return null;
   const candidates = reservedBackup ? [reservedBackup] : backupPaths(target);
@@ -188,17 +271,13 @@ export function backupConfiguration(file, { apply = false } = {}) {
   if (snapshot.content === null) throw new Error(`Configuration file not found: ${snapshot.path}`);
   if (!apply) return { path: snapshot.path, backupPath: null };
 
-  const [first, versioned] = backupPaths(snapshot.path);
-  const backup = readSnapshot(pathStat(first) ? versioned : first);
-  const note = readSnapshot(manualCopyReceiptPath(backup.path));
+  const backup = readSnapshot(freeBackupPath(snapshot.path));
+  const note = copyNote(backup.path, snapshot.path, snapshot);
   if (backup.content !== null || note.content !== null) throw new Error(`Backup already exists: ${backup.path}. Try again.`);
   commitWrites([
     { ...snapshot, changed: false, watch: true, expectedMode: snapshot.mode },
     { ...backup, changed: true, watch: true, createOnly: true, next: snapshot.content, mode: 0o600 },
-    { ...jsonWrite(note, {
-      schemaVersion: 1, file: path.basename(snapshot.path),
-      hash: createHash("sha256").update(snapshot.content).digest("hex"), mode: snapshot.mode,
-    }), watch: true, createOnly: true },
+    note,
   ]);
   return { path: snapshot.path, backupPath: path.join(snapshot.route.anchor, path.basename(backup.path)) };
 }
@@ -234,8 +313,20 @@ function removeOwnedFile(directory, file, identity) {
   }
 }
 
+// Without a listener, a signal ends the process inside the synchronous commit and leaves locks and partial sets.
+// With one, Node delivers the signal after the commit. The listener then ends the process the way the signal would.
+let signalsDeferred = false;
+function deferSignals() {
+  if (signalsDeferred) return;
+  signalsDeferred = true;
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.once(signal, () => process.kill(process.pid, signal));
+  }
+}
+
 // Synchronous commit avoids yielding between validation, backup and replacement.
-export function commitWrites(plans) {
+export function commitWrites(plans, { gitIgnore = true } = {}) {
+  deferSignals();
   const canonical = new Set();
   const directories = new Map();
   const entries = [];
@@ -254,7 +345,14 @@ export function commitWrites(plans) {
         || original.missing.join(path.sep) !== current.missing.join(path.sep))) throw directoryChanged(logical);
     }
     const created = new Map();
-    for (const [logical, route] of directories) directories.set(logical, bindDirectory(route, created));
+    for (const [logical, route] of directories) {
+      // A new directory lets in whoever may read a file written to it, so project files stay readable inside it.
+      const readers = participants.filter((plan) => plan.changed && plan.next && path.dirname(plan.path) === logical)
+        .reduce((bits, plan) => bits | plan.mode & 0o044, 0);
+      directories.set(logical, bindDirectory(route, created, 0o700 | readers | readers >> 2));
+    }
+    // Added after the directories exist, so that an ignore file never widens the mode of a new one.
+    if (gitIgnore) participants.push(...ignorePlans(participants, directories));
     for (const plan of participants) {
       const directory = directories.get(path.dirname(plan.path));
       const target = path.join(directory.physical, path.basename(plan.path));
@@ -287,7 +385,8 @@ export function commitWrites(plans) {
         }
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
-        throw new Error(`File busy: ${plan.path}. Try again when the other operation finishes.`);
+        // A run ended by the system or a power cut leaves its lock, and only the person can tell it from a live one.
+        throw new Error(`File busy: ${plan.path}. Try again when the other operation finishes. If no AgentModelKit command is running, delete ${lock} and run again.`);
       }
       const current = checkSnapshot(entry, "preparation");
       if (plan.watch) watched.push(entry);
@@ -377,8 +476,4 @@ export function commitWrites(plans) {
 
 export function readJsonOrNull(filePath) {
   return parseSnapshot(readSnapshot(filePath), null);
-}
-
-export function writeJsonWithBackup(filePath, data, options) {
-  return commitWrites([jsonWrite(readSnapshot(filePath), data, options)])[0];
 }

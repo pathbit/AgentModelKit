@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { loadCatalog, loadCuration } from "../catalogs/index.mjs";
-import { fetchModelRows } from "../catalogs/opencode.mjs";
+import { displayName, fetchModelRows } from "../catalogs/opencode.mjs";
 import { parseEndpoint } from "./custom.mjs";
 import { getKeyFilePath } from "../utils/paths.mjs";
 
@@ -124,20 +124,18 @@ async function probeCandidate(baseUrl, fetchImpl) {
 /**
  * Dynamically resolve FreeLLMAPI base URL from explicit URL, `--port`/`FREELLMAPI_PORT`,
  * `FREELLMAPI_URL`, Desktop App `config.json`, or probing running local ports.
+ * `found` says how: "option", "environment", "answer" (a server replied) or "default" (none did).
  */
-export async function detectFreeLLMApiBaseUrl(options = {}) {
-  const isFn = typeof options === "function";
-  const {
-    fetchImpl = isFn ? options : globalThis.fetch,
-    baseUrl,
-    port,
-    env = process.env,
-    platform = process.platform,
-    homeDir = os.homedir(),
-    fsImpl = fs,
-  } = isFn ? {} : options;
-
-  if (baseUrl) return normalizeFreeLLMBaseUrl(baseUrl);
+export async function locateFreeLLMApi({
+  fetchImpl = globalThis.fetch,
+  baseUrl,
+  port,
+  env = process.env,
+  platform = process.platform,
+  homeDir = os.homedir(),
+  fsImpl = fs,
+} = {}) {
+  if (baseUrl) return { baseUrl: normalizeFreeLLMBaseUrl(baseUrl), found: "option" };
 
   const explicitPort = port ?? env.FREELLMAPI_PORT?.trim();
   if (explicitPort) {
@@ -148,15 +146,15 @@ export async function detectFreeLLMApiBaseUrl(options = {}) {
     ];
     if (fetchImpl) {
       for (const c of localCandidates) {
-        if (await probeCandidate(c, fetchImpl)) return c;
+        if (await probeCandidate(c, fetchImpl)) return { baseUrl: c, found: "answer" };
       }
     }
-    return `http://localhost:${validPort}/v1`;
+    return { baseUrl: `http://localhost:${validPort}/v1`, found: "default" };
   }
 
   const envUrl = env.FREELLMAPI_URL?.trim() || env.FREELLMAPI_BASE_URL?.trim();
   if (envUrl) {
-    return normalizeFreeLLMBaseUrl(envUrl);
+    return { baseUrl: normalizeFreeLLMBaseUrl(envUrl), found: "environment" };
   }
 
   const desktopPort = readFreeLLMDesktopPort({ platform, env, homeDir, fsImpl });
@@ -170,12 +168,16 @@ export async function detectFreeLLMApiBaseUrl(options = {}) {
   if (fetchImpl) {
     for (const candidate of uniqueCandidates) {
       if (await probeCandidate(candidate, fetchImpl)) {
-        return candidate;
+        return { baseUrl: candidate, found: "answer" };
       }
     }
   }
 
-  return desktopPort ? `http://127.0.0.1:${desktopPort}/v1` : DEFAULT_SERVER_URL;
+  return { baseUrl: desktopPort ? `http://127.0.0.1:${desktopPort}/v1` : DEFAULT_SERVER_URL, found: "default" };
+}
+
+export async function detectFreeLLMApiBaseUrl(options) {
+  return (await locateFreeLLMApi(options)).baseUrl;
 }
 
 /**
@@ -214,7 +216,7 @@ export async function fetchFreeLLMApiModels(baseUrl, apiKey, fetchImpl = globalT
 
     discovered.push({
       id: m.id,
-      name: m.name || m.id,
+      name: displayName(m.name, m.id),
       toolCalling: m.supports_tools !== false,
       vision: Boolean(m.supports_vision || m.vision),
       reasoningEffort: m.supports_reasoning ? "high" : null,
@@ -232,15 +234,9 @@ export const freellmapiProvider = {
   description: "FreeLLMAPI router with a dynamic URL and ready model discovery",
   availableTiers: ["free"],
   defaultTiers: ["free"],
-  availableModes: ["auto", "strategies", "ready"],
   keyFile: "freellmapi.key",
   envVar: "FREELLMAPI_API_KEY",
-  keyPlaceholder: "freellmapi-...",
   requiresKey: true,
-  defaultUrls: {
-    server: DEFAULT_SERVER_URL,
-    desktop: DEFAULT_DESKTOP_URL,
-  },
 
   async resolve({
     baseUrl,

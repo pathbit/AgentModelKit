@@ -1,5 +1,33 @@
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+function isProgram(file, windows) {
+  try {
+    if (!windows) fs.accessSync(file, fs.constants.X_OK);
+    return fs.statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Find a program in the absolute folders of PATH. Windows also searches the current folder for a bare name,
+ * and these commands are run from project folders.
+ */
+export function findProgram(name, env = process.env, platform = process.platform) {
+  const windows = platform === "win32";
+  const variable = (wanted) => env[windows ? Object.keys(env).find((key) => key.toUpperCase() === wanted) : wanted];
+  const extensions = windows ? (variable("PATHEXT") || ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean) : [""];
+  for (const entry of (variable("PATH") || "").split(windows ? ";" : ":")) {
+    const folder = entry.replace(/^"(.*)"$/, "$1");
+    if (!path.isAbsolute(folder)) continue;
+    const file = extensions.map((extension) => path.join(folder, name + extension.toLowerCase()))
+      .find((candidate) => isProgram(candidate, windows));
+    if (file) return file;
+  }
+  return null;
+}
 
 /**
  * Resolve the Copilot CLI home directory (`COPILOT_HOME` or `~/.copilot`).

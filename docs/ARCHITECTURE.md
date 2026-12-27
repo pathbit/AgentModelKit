@@ -1,27 +1,27 @@
 ---
-description: Design técnico da CLI AgentModelKit.
+description: Technical design of the AgentModelKit CLI.
 status: aprovado
 ---
 
-# Arquitetura
+# Architecture
 
-[English](ARCHITECTURE.en.md) · [Español](ARCHITECTURE.es.md)
+[Português (Brasil)](ARCHITECTURE.pt-BR.md) · [Español](ARCHITECTURE.es.md)
 
-A CLI usa módulos ESM e APIs nativas do Node.js, sem dependências de execução do pacote. Os adaptadores gravam os arquivos dos clientes. A aplicação não precisa de daemon ou banco de dados.
+The CLI uses ESM modules and built-in Node.js APIs, with no runtime package dependencies. Adapters write each client's files. The application needs no daemon or database.
 
-- [src/agentmodelkit.mjs](../src/agentmodelkit.mjs) expõe a CLI e apresenta erros no terminal.
-- [src/cli.mjs](../src/cli.mjs) interpreta opções, obtém credenciais quando necessárias, resolve modelos e prepara os arquivos antes de qualquer gravação.
-- [src/providers](../src/providers) resolve metadados de conexão, tiers e modelos para cada provider. Manifestos manuais usam o mesmo formato interno.
-- [src/catalogs](../src/catalogs) lê snapshots, normaliza as APIs do OpenCode e verifica o catálogo público assinado do FreeLLMAPI.
-- [src/targets](../src/targets) converte grupos em configuração para cada cliente, preserva entradas manuais e modifica apenas os modelos selecionados ou gerenciados.
-- [src/utils/json.mjs](../src/utils/json.mjs) prepara arquivos temporários, detecta edições concorrentes sob locks, cria backups e renomeia os arquivos. Em falha durante a gravação, tenta restaurar os arquivos já alterados.
+- [src/agentmodelkit.mjs](../src/agentmodelkit.mjs) exposes the CLI through the package's `agentmodelkit` and `amk` commands and prints errors in the terminal.
+- [src/cli.mjs](../src/cli.mjs) parses options, gets credentials when needed, resolves models and prepares the files before any write.
+- [src/providers](../src/providers) resolves connection metadata, tiers and models for each provider. Manual manifests use the same internal format.
+- [src/catalogs](../src/catalogs) reads snapshots, normalizes the OpenCode APIs and verifies the signed public FreeLLMAPI catalog.
+- [src/targets](../src/targets) turns groups into each client's configuration, preserves manual entries and changes only the selected or managed models.
+- [src/utils/json.mjs](../src/utils/json.mjs) prepares temporary files, detects concurrent edits under locks, creates backups and renames the files. If a write fails, it tries to restore the files already changed.
 
-O OpenCode usa `.opencode/opencode.json` e um registro adjacente de modelos gerenciados. O Copilot CLI agrupa conexões por protocolo. O VS Code registra os endpoints em cada modelo e guarda o registro de propriedade em um arquivo adjacente. As configurações da versão preliminar são reconhecidas pelas marcações geradas pelo projeto e podem ser migradas gradualmente.
+OpenCode uses `.opencode/opencode.json` and an adjacent record of the managed models. Copilot CLI groups connections by protocol. VS Code records the endpoint in each model and keeps the ownership record in an adjacent file. Configurations from the preliminary version are recognized by the markers the project generated and can be migrated gradually.
 
-A presença na origem é diferente da seleção configurável. Os comandos de remoção usam uma consulta completa e validada. Uma lista parcial, vazia ou inválida interrompe a operação.
+Being listed by the source is different from being selectable for configuration. The removal commands use a complete, validated query. A partial, empty or invalid list stops the operation.
 
-O fluxo de publicação usa um tarball produzido e testado pela CI. Cada destino recebe esse arquivo. Depois da publicação, a verificação do npmjs consulta o pacote público, confirma o seletor de versão e compara os bytes baixados com a integridade do tarball.
+The release workflow uses one tarball built and tested by CI. Each destination receives that file. After publication, the npmjs check reads the public package, confirms the version selector and compares the downloaded bytes with the tarball integrity.
 
-Base aprovada pelo mantenedor em 25 de novembro de 2026 para a entrega da `0.0.2`.
+The maintainer approved this baseline on November 25, 2026 for the `0.0.2` delivery.
 
-[Índice da documentação](README.md)
+[Documentation index](README.md)

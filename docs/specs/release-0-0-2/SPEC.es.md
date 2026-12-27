@@ -5,7 +5,7 @@ status: aprovado
 
 # Entrega de AgentModelKit 0.0.2
 
-[Português (Brasil)](SPEC.md) · [English](SPEC.en.md) · [Hoja de ruta](../../ROADMAP.es.md)
+[Português (Brasil)](SPEC.pt-BR.md) · [English](SPEC.md) · [Hoja de ruta](../../ROADMAP.es.md)
 
 ## Objetivo
 

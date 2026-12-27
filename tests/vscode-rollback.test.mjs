@@ -44,7 +44,7 @@ test("rollback previews and restores the exact prior VS Code files for an explic
   fs.writeFileSync(defaultFile, "default profile sentinel");
 
   await configure();
-  assert.equal(readJson(receipt).profile, file);
+  assert.equal(readJson(receipt).profile, path.basename(file));
   assert.equal(fs.readFileSync(file + "-pbai4devs.bak", "utf8"), originalModels);
   assert.equal(fs.readFileSync(state + "-pbai4devs.bak", "utf8"), originalState);
   assert.equal(fs.readFileSync(receipt, "utf8").includes("test-key"), false);
@@ -341,4 +341,17 @@ test("rollback restores already removed VS Code files when publishing the final 
   for (const candidate of [file, state]) assert.deepEqual(fs.readFileSync(candidate + "-pbai4devs.bak"), original[path.basename(candidate)]);
   assert.equal(readJson(receipt).rolledBack, false);
   assert.ok(Object.keys(final).every((name) => !name.endsWith(".tmp") && !name.endsWith(".lock")));
+});
+
+test("a moved profile can still be rolled back, and its receipt holds no full path", async (t) => {
+  const { root, env, profile, file, receipt, configure } = fixture(t);
+  await configure("glm-5.3");
+  const first = fs.readFileSync(file);
+  await configure("gpt-6.2-sol");
+  assert.ok(!fs.readFileSync(receipt, "utf8").includes(path.basename(root)));
+  const moved = path.join(root, "renamed profile");
+  fs.renameSync(profile, moved);
+  const target = path.join(moved, path.basename(file));
+  await runCli(["rollback", "vscode", "--vscode-path", target, "--apply"], env);
+  assert.deepEqual(fs.readFileSync(target), first);
 });

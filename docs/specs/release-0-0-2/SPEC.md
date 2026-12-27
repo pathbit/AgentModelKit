@@ -3,33 +3,33 @@ description: AgentModelKit 0.0.2
 status: aprovado
 ---
 
-# Entrega do AgentModelKit 0.0.2
+# AgentModelKit 0.0.2 delivery
 
-[English](SPEC.en.md) · [Español](SPEC.es.md) · [Roadmap](../../ROADMAP.md)
+[Português (Brasil)](SPEC.pt-BR.md) · [Español](SPEC.es.md) · [Roadmap](../../ROADMAP.md)
 
-## Objetivo
+## Objective
 
-Entregar as correções da configuração do VS Code e da consulta de versão. Confirmar que o tarball público do npmjs corresponde ao artefato da CI antes de espelhá-lo no GitHub.
+Deliver the VS Code setup and version reporting fixes. Verify that the public npmjs tarball matches the CI artifact before mirroring it to GitHub.
 
-## Requisitos e limites
+## Requirements and scope
 
-- Ao reaplicar a configuração do mesmo endpoint do VS Code, preservar cabeçalhos personalizados e referências a segredos. A troca do endpoint não transfere cabeçalhos anteriores.
-- Expor a versão do pacote nos aliases `agentmodelkit` e `amk`. Manter a execução por `npx` sem gravar dependências no projeto.
-- Validar Linux, Windows e macOS com Node.js 18, 22 e 24. Conferir guias em português do Brasil, inglês e espanhol.
-- Use o ambiente protegido `npmjs` e o segredo do GitHub Actions `NPMJS_TOKEN`. Confirme o download sem autenticação antes de publicar o mesmo pacote no GitHub.
-- O escopo cobre os clientes e providers existentes. Novas integrações permanecem no [roadmap](../../ROADMAP.md#evolução).
+- Preserve custom headers and secret references when reapplying setup for the same VS Code endpoint. Previous headers stay with their original endpoint.
+- Report the package version through both `agentmodelkit` and `amk`. Keep `npx` execution free of project dependency changes.
+- Validate Linux, Windows, and macOS with Node.js 18, 22, and 24. Check guides in Brazilian Portuguese, English, and Spanish.
+- Use the protected `npmjs` environment and the `NPMJS_TOKEN` GitHub Actions secret. Verify the anonymous download before publishing the same package on GitHub.
+- The scope covers existing clients and providers. New integrations remain on the [roadmap](../../ROADMAP.md#future-work).
 
-## Critérios de aceite e plano de verificação
+## Acceptance criteria and verification plan
 
-As provas locais da entrega ficam em `.agent-tests/release-0-0-2/`. A prova pública será vinculada no [registro da versão](../../releases/v0-0-2/RELEASE.md).
+Local evidence goes in `.agent-tests/release-0-0-2/`. Public evidence will be linked from the [release record](../../releases/v0-0-2/RELEASE.md).
 
-| Critério | Comando e pré-requisito | Resultado observável |
+| Criterion | Command and prerequisite | Observable result |
 | --- | --- | --- |
-| AC-001 | `npm test` com perfis sintéticos | A rotação preserva os cabeçalhos e as referências no mesmo endereço. Cabeçalhos antigos ficam restritos ao endpoint anterior. |
-| AC-002 | `npm run check` e `npm run test:package` na matriz de CI | O tarball roda via npm em uma pasta vazia. Os dois aliases retornam `0.0.2`, e os links relativos dos guias resolvem no pacote. |
-| AC-003 | `node --test tests/release.test.mjs` com registro simulado | O fluxo tolera atraso de disponibilidade e rejeita integridade divergente, outro registro e download alterado. |
-| AC-004 | Workflow `Release` com `NPMJS_TOKEN`, aprovação e artefato do commit verificado. Depois, baixar e comparar os artefatos dos três destinos com o tarball da CI | `@0.0.2` e `@latest` resolvem para a nova versão. O npmjs, o GitHub Packages e o GitHub Release servem os mesmos bytes da CI. |
+| AC-001 | `npm test` with fixture profiles | Key rotation preserves headers and secret references at the same URL. Old headers stay with their original endpoint. |
+| AC-002 | `npm run check` and `npm run test:package` across the CI matrix | npm runs the tarball in an empty directory. Both aliases report `0.0.2`, and packaged guides have working relative links. |
+| AC-003 | `node --test tests/release.test.mjs` with a simulated registry | The workflow tolerates availability delays and rejects integrity mismatches, different registries, and altered downloads. |
+| AC-004 | `Release` workflow with `NPMJS_TOKEN`, approval, and the artifact for the verified commit. Then download the artifacts from all three destinations and compare them with the CI tarball | Both `@0.0.2` and `@latest` select the new release. npmjs, GitHub Packages, and GitHub Releases serve the exact CI artifact bytes. |
 
-## Referências e aprovação
+## References and approval
 
-O mantenedor aprovou a base e autorizou formalizar a entrega e publicar a `0.0.2` em 25 de novembro de 2026. Esta é a primeira spec registrada no projeto. [Requisitos](../../PRD.md) · [Experiência no terminal](../../UX.md) · [Design técnico](../../ARCHITECTURE.md) · [Publicação](../../RELEASE.md)
+The maintainer approved the baseline and authorized formalizing and publishing `0.0.2` on November 25, 2026. This is the first spec recorded in the project. [Requirements](../../PRD.md) · [Terminal experience](../../UX.md) · [Technical design](../../ARCHITECTURE.md) · [Publishing](../../RELEASE.md)

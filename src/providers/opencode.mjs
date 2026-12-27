@@ -22,7 +22,6 @@ export const opencodeProvider = {
   defaultTiers: ["payg"],
   keyFile: "opencode.key",
   envVar: "OPENCODE_API_KEY",
-  keyPlaceholder: "oc_sk_...",
   requiresKey: true,
 
   async resolve({ tiers, live = false, powerful = false, env, fetchImpl, secretInputId = "chat.lm.secret.66290ed1" } = {}) {

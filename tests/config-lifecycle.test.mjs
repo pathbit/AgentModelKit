@@ -4,9 +4,12 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import os from "node:os";
+import { spawn } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { runCli } from "../src/cli.mjs";
 import { commitWrites, jsonWrite, readSnapshot } from "../src/utils/json.mjs";
 import { refreshCatalogs } from "../src/catalogs/index.mjs";
+import { fetchModelRows } from "../src/catalogs/opencode.mjs";
 
 function profiles(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "amk-lifecycle-"));
@@ -201,6 +204,52 @@ test("manual provider supports opt-in curation and same-origin availability", as
   await assert.rejects(runCli(["add", "--targets", "vscode,copilot-cli", "--provider-file", file, "--yes"], env), /same origin/);
 });
 
+test("a model list that prefixes IDs with models/, as Google's does, keeps the manifest's IDs", async (t) => {
+  const { root, env } = profiles(t);
+  const listed = ["models/gemini-flash-lite-latest", "models/gemini-3-pro"];
+  const url = await listen(t, (_, res) => res.end(JSON.stringify({ data: listed.map((id) => ({ id })) })));
+  const file = path.join(root, "manifest.json");
+  const model = (id) => ({ id, maxInputTokens: 2048, maxOutputTokens: 512 });
+  // Written without the prefix, with it, and one that the list does not have.
+  const models = ["gemini-flash-lite-latest", "models/gemini-3-pro", "gemini-gone"];
+  write(file, { id: "custom-gemini", requiresKey: false, baseUrl: url, modelsUrl: `${url}/models`, models: models.map(model) });
+  const args = ["--project-dir", root, "--provider-file", file];
+  const kept = () => Object.keys(read(path.join(root, ".opencode", "opencode.json")).providers["agentmodelkit-custom-gemini"].models);
+
+  await runCli(["add", ...args, "--live", "--yes"], env);
+  assert.deepEqual(kept(), models.slice(0, 2));
+  await runCli(["add", ...args, "--yes"], env);
+  const [preview] = await runCli(["prune", ...args], env);
+  assert.deepEqual(preview.removed, ["agentmodelkit-custom-gemini/gemini-gone"]);
+  await runCli(["prune", ...args, "--apply"], env);
+  assert.deepEqual(kept(), models.slice(0, 2));
+});
+
+test("OpenCode lists the kit's providers apart from its own", async (t) => {
+  const { root, env } = profiles(t);
+  const manifest = path.join(root, "provider.json");
+  write(manifest, {
+    id: "custom-lan", requiresKey: false, baseUrl: "http://127.0.0.1:9/v1",
+    models: [{ id: "m1", maxInputTokens: 1024, maxOutputTokens: 128 }],
+  });
+  await runCli(["add", "--project-dir", root, "--provider-file", manifest, "--yes"], env);
+  await runCli(["add", "--project-dir", root, "-p", "opencode", "--tiers", "go", "--yes"], env);
+  const names = Object.values(read(path.join(root, ".opencode", "opencode.json")).providers).map(({ name }) => name);
+  // OpenCode has a provider of its own called "OpenCode Go".
+  assert.deepEqual([...new Set(names)].sort(), ["AgentModelKit: OpenCode Go", "AgentModelKit: custom-lan"]);
+});
+
+test("a config with comments or trailing commas is left alone, and the error says why", async (t) => {
+  const { root, env } = profiles(t);
+  const file = path.join(root, ".opencode", "opencode.json");
+  fs.mkdirSync(path.dirname(file));
+  const written = '{ // kept by hand\n  "model": "manual/keep",\n}\n';
+  fs.writeFileSync(file, written);
+  await assert.rejects(runCli(["add", "--project-dir", root, "-p", "opencode", "--models", "glm-5.3", "--yes"], env),
+    /Invalid JSON in .+opencode\.json\. AgentModelKit reads strict JSON, without comments or trailing commas\./);
+  assert.equal(fs.readFileSync(file, "utf8"), written);
+});
+
 test("writes reject stale snapshots and active per-file locks before applying any changes", (t) => {
   const { root } = profiles(t);
   const a = path.join(root, "a.json");
@@ -209,7 +258,9 @@ test("writes reject stale snapshots and active per-file locks before applying an
   write(b, { keep: 2 });
   const plans = [a, b].map((file) => jsonWrite(readSnapshot(file), { newValue: 1 }));
   fs.writeFileSync(b + ".agentmodelkit.lock", "");
-  assert.throws(() => commitWrites(plans), /File busy/);
+  // A lock left by a run that was killed stays for ever, so the message names the file to delete.
+  assert.throws(() => commitWrites(plans), (error) => error.message.startsWith(`File busy: ${b}.`) &&
+    error.message.endsWith(`delete ${fs.realpathSync.native(root)}${path.sep}b.json.agentmodelkit.lock and run again.`));
   assert.deepEqual(read(a), { keep: 1 });
   assert.ok(fs.existsSync(b + ".agentmodelkit.lock"));
   fs.unlinkSync(b + ".agentmodelkit.lock");
@@ -230,6 +281,56 @@ test("cache refresh refuses unsigned FreeLLMAPI and incomplete OpenCode payloads
     dir, source: "opencode", fetchImpl: async () => new Response(JSON.stringify({ data: [] })),
   }), /incomplete/);
   assert.equal(fs.existsSync(dir), false);
+});
+
+test("a request that cannot reach the server names the host and the reason", async (t) => {
+  const { env } = profiles(t);
+  const offline = async () => {
+    throw new TypeError("fetch failed", { cause: new Error("getaddrinfo ENOTFOUND models.example.com") });
+  };
+  await assert.rejects(
+    fetchModelRows("https://models.example.com/v1/models", { apiKey: "fixture", fetchImpl: offline }),
+    (error) => error.message === "Could not reach models.example.com: getaddrinfo ENOTFOUND models.example.com" &&
+      error.cause instanceof TypeError,
+  );
+  await assert.rejects(
+    refreshCatalogs({ dir: env.AGENTMODELKIT_CATALOG_DIR, source: "freellmapi", fetchImpl: offline }),
+    /^Error: Could not reach api\.freellmapi\.co: getaddrinfo ENOTFOUND/,
+  );
+  const timeout = async () => {
+    throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+  };
+  await assert.rejects(
+    fetchModelRows("http://127.0.0.1:9/v1/models", { fetchImpl: timeout }),
+    /^Error: Could not reach 127\.0\.0\.1:9: The operation was aborted due to timeout$/,
+  );
+});
+
+test("a model list that is too large, cut short or not JSON names the server", async () => {
+  const url = "https://models.example.com/v1/models";
+  const list = (body) => fetchModelRows(url, { fetchImpl: async () => new Response(body) });
+  const megabyte = new Uint8Array(1024 * 1024).fill(0x20);
+  let sent = 0;
+  const large = new ReadableStream({
+    pull(controller) {
+      if (sent++ < 17) controller.enqueue(megabyte);
+      else {
+        controller.enqueue(new TextEncoder().encode('{"data":[{"id":"m1"}]}'));
+        controller.close();
+      }
+    },
+  });
+  await assert.rejects(list(large),
+    /^Error: Could not read the response from models\.example\.com: the response is larger than 16 MiB$/);
+  assert.ok(sent < 19);
+  const interrupted = new ReadableStream({
+    start(controller) { controller.error(new DOMException("The operation was aborted due to timeout", "TimeoutError")); },
+  });
+  await assert.rejects(list(interrupted),
+    /^Error: Could not read the response from models\.example\.com: The operation was aborted due to timeout$/);
+  await assert.rejects(list("<!DOCTYPE html><title>Sign in</title>"),
+    /^Error: models\.example\.com did not return a JSON model list\.$/);
+  assert.deepEqual(await list('{"data":[{"id":"m1"}]}'), [{ id: "m1" }]);
 });
 
 test("OpenCode project setup preserves manual models and uses credential references", async (t) => {
@@ -254,6 +355,18 @@ test("OpenCode project setup preserves manual models and uses credential referen
   assert.equal(fs.existsSync(env.VSCODE_USER_DIR), false);
   const result = await runCli(["add", ...args, "--yes"], env);
   assert.equal(result[0].changed, false);
+});
+
+test("a new .opencode directory is as readable as its project files and profile directories stay private", { skip: process.platform === "win32" }, async (t) => {
+  const { root, env } = profiles(t);
+  await runCli(["add", "-p", "opencode", "--models", "glm-5.3", "--targets", "all", "--project-dir", root, "--key", "fixture", "--yes"], env);
+  const mode = (file) => fs.statSync(file).mode & 0o777;
+  const project = path.join(root, ".opencode");
+  assert.equal(mode(project), 0o755 & ~process.umask());
+  assert.equal(mode(path.join(project, "opencode.json")), 0o644 & ~process.umask());
+  assert.equal(mode(path.join(project, "opencode.json.agentmodelkit.restore.local.json")), 0o600);
+  assert.equal(mode(env.COPILOT_HOME), 0o700);
+  assert.equal(mode(env.VSCODE_USER_DIR), 0o700);
 });
 
 test("OpenCode reapplies the same endpoint without replacing an existing key reference", async (t) => {
@@ -346,4 +459,41 @@ test("OpenCode pruning updates the project without touching its direct JSONC con
   await runCli(["prune", ...args, "--apply"], env);
   assert.deepEqual(Object.keys(modelMap()), ["keep"]);
   assert.equal(fs.readFileSync(directConfig, "utf8"), userConfig);
+});
+
+test("Ctrl+C during a write finishes the set and leaves no lock behind", { skip: process.platform === "win32", timeout: 20000 }, async (t) => {
+  const { root, env } = profiles(t);
+  const mark = path.join(root, "writing");
+  // The first replacement reports that the commit is under way and waits for the signal to arrive.
+  const entry = `
+    import fs from "node:fs";
+    const rename = fs.renameSync;
+    fs.renameSync = (...args) => {
+      if (!fs.existsSync(${JSON.stringify(mark)})) {
+        fs.writeFileSync(${JSON.stringify(mark)}, "");
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+      }
+      return rename(...args);
+    };
+    const { runCli } = await import(${JSON.stringify(pathToFileURL(path.resolve("src/cli.mjs")).href)});
+    await runCli(["init", "--providers", "opencode", "--models", "glm-5.3", "--project-dir", ${JSON.stringify(root)}, "--yes"]);
+  `;
+  const child = spawn(process.execPath, ["--input-type=module", "--eval", entry], { env: { ...process.env, ...env }, stdio: "ignore" });
+  t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL"); });
+  const poll = setInterval(() => {
+    if (!fs.existsSync(mark)) return;
+    clearInterval(poll);
+    child.kill("SIGINT");
+  }, 10);
+  t.after(() => clearInterval(poll));
+  const [code, signal] = await new Promise((resolve, reject) => {
+    child.once("close", (...status) => resolve(status));
+    child.once("error", reject);
+  });
+  // The signal ends the process after the commit, unless the process finishes first.
+  assert.ok(signal === "SIGINT" || code === 0, `code ${code}, signal ${signal}`);
+  const project = path.join(root, ".opencode");
+  assert.deepEqual(fs.readdirSync(project).filter((name) => /\.(?:lock|tmp)$/.test(name)), []);
+  assert.ok(read(path.join(project, "opencode.json")).providers["agentmodelkit-opencode-payg"].models["glm-5.3"]);
+  assert.ok(fs.existsSync(path.join(project, "agentmodelkit-models.json")));
 });

@@ -1,34 +1,55 @@
 # Providers
 
-[English](PROVIDERS.en.md) · [Español](PROVIDERS.es.md)
+[Português (Brasil)](PROVIDERS.pt-BR.md) · [Español](PROVIDERS.es.md)
 
-## OpenCode Console e Go
+## OpenCode Console and Go
 
-Use `--providers opencode` e selecione `--tiers payg`, `go` ou `all`. PAYG usa os créditos e a política do seu workspace. Go exige uma assinatura compatível. O catálogo também exibe os modelos Free, que o OpenCode restringe ao cliente OpenCode. Modelos de chat usam Chat Completions, Responses ou Messages conforme o catálogo. Para modelos com API nativa Gemini, os outros protocolos podem ser usados por meio da tradução do Console. [OpenCode Console e clientes externos](https://opencode.ai/docs/console/harnesses/).
+Use `--providers opencode` and select `--tiers payg`, `go` or `all`. PAYG uses your workspace credits and policy. Go requires an eligible subscription. `catalog list` also shows Free models, which OpenCode restricts to its own client. Chat models use Chat Completions, Responses or Messages according to the catalog. Console can translate requests for models whose native API is Gemini. [OpenCode Console and external clients](https://opencode.ai/docs/console/harnesses/).
 
-O OpenCode Go pede um identificador de sessão por conversa. O AgentModelKit usa headers estáticos com um identificador por perfil no VS Code e no Copilot CLI ou por projeto no OpenCode. As conversas no mesmo perfil ou projeto compartilham o identificador. A compatibilidade com Go também depende das regras de sessão e das políticas da sua conta. [Requisitos e clientes validados do Go](https://opencode.ai/docs/console/go/#where-can-i-use-it).
+OpenCode Go requests a session identifier per conversation. AgentModelKit uses static headers with one identifier per VS Code or Copilot CLI profile, shared by that profile's conversations. OpenCode 2 sends its own identifier for each conversation (observed on 2.6.7). Go compatibility also depends on session requirements and your account policies. [Go requirements and validated clients](https://opencode.ai/docs/console/go/#where-can-i-use-it).
 
-A chave pode ser passada em `OPENCODE_API_KEY` ou `--key-file`. A lista de disponibilidade para remoção vem dos endpoints públicos do Go e do Console.
+Provide the key in `OPENCODE_API_KEY` or with `--key-file`. The availability list for removal comes from the public Go and Console endpoints.
 
 ## FreeLLMAPI
 
-Execute `freellmapi` e escolha os clientes. **Local** é a primeira opção. Informe o endereço do servidor, por exemplo `http://127.0.0.1:3001/v1` no Docker ou a URL exibida no aplicativo Desktop. Use a chave unificada do painel. Para automação, informe `--url` ou `FREELLMAPI_URL` e passe a chave com `FREELLMAPI_API_KEY` ou `--key-file`.
+Run `freellmapi` and select the clients. **Local** is the first option. Enter the server address, such as `http://127.0.0.1:3001/v1` for Docker or the URL displayed by the Desktop app. Use the unified key from the dashboard. In automation, set `--url` or `FREELLMAPI_URL` and supply the key with `FREELLMAPI_API_KEY` or `--key-file`. `--port <number>` gives only the port of a local server, instead of `--url`. The `FREELLMAPI_PORT` variable applies only to `doctor` and `prune`.
 
-**Remoto** usa a URL HTTPS de uma instância sua, definida em `FREELLMAPI_REMOTE_URL` ou fornecida com `--url`. A opção usa `FREELLMAPI_REMOTE_API_KEY` ou pede a chave dessa instância. Para selecionar o modo em scripts, use `--connection remote`. O domínio público `api.freellmapi.co` serve o catálogo. Consulte o [guia oficial de implantação](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/install/01-install.md) para expor sua instância.
+**Remote** uses your own deployment's HTTPS URL, set in `FREELLMAPI_REMOTE_URL` or passed with `--url`. The wizard uses `FREELLMAPI_REMOTE_API_KEY` or asks for that deployment's key. In scripts, choose with `--connection local` or `--connection remote`. The public `api.freellmapi.co` domain serves the catalog. Follow the [official deployment guide](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/install/01-install.md) to expose your own instance.
 
-O painel **Keys → Agents** também gera uma URL com token revogável, no formato `https://llm.example.com/v1/t/EXAMPLE_TOKEN`. Essa URL autentica por conta própria. O assistente oculta o que for colado. O OpenCode guarda uma referência a um arquivo privado. O VS Code e o Copilot CLI guardam a URL nos arquivos de perfil.
+The **Keys → Agents** dashboard can also create a revocable token URL such as `https://llm.example.com/v1/t/EXAMPLE_TOKEN`. The URL itself authenticates access. The wizard hides pasted input. OpenCode references a private file, while VS Code and Copilot CLI store the URL in their profile files.
 
-- `auto` registra o roteador único.
-- `strategies` registra as estratégias virtuais incluídas em `data/`.
-- `ready` consulta `/v1/models?execution_status=ready` e também inclui as estratégias. Uma falha na consulta interrompe a configuração.
-- `prune` consulta `/v1/models` do servidor configurado. Modelos que ainda estiverem no catálogo, sem chave ou temporariamente indisponíveis, permanecem.
+`--freellmapi-mode` selects what is registered. The default is `auto`, or `ready` with `--live`.
 
-O catálogo público mensal serve para pesquisa. A prontidão depende das chaves, dos limites e do estado do servidor que você configurou. [API do FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/api/01-rest-api.md#model-listing).
+- `auto` registers the default router.
+- `strategies` registers the virtual strategies bundled in `data/`.
+- `ready` queries `/v1/models?execution_status=ready` and includes the strategies. A failed query stops configuration.
 
-## Providers manuais
+The `prune` command queries `/v1/models` on the chosen server. Models that are still listed remain configured, including ones without a key or temporarily unavailable.
 
-Crie um JSON a partir do [exemplo](../examples/provider.local.example.json). Use um ID único no formato `custom-*`, uma URL HTTP(S), o protocolo e os limites de tokens de cada modelo. Deixe as chaves fora do manifesto. Se `requiresKey` for verdadeiro (o padrão), use uma variável derivada do ID, como `CUSTOM_MEU_PROVIDER_API_KEY`, ou passe `--key-file`.
+The public monthly catalog is a research reference. Readiness depends on the keys, limits and state of your selected server. [FreeLLMAPI API](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/api/01-rest-api.md#model-listing).
 
-`modelsUrl` é opcional e deve ficar na mesma origem do endpoint. Declare-o para usar `--live` e `prune`. A resposta deve ser uma lista OpenAI compatível, completa e sem paginação. Para `--powerful`, declare os IDs em `powerfulIds`. Para o protocolo Messages, informe a base incluindo `/v1` quando esse prefixo fizer parte da rota `/v1/messages`.
+## Manual providers
 
-[Índice da documentação](README.md)
+Create a JSON document using the [example](../examples/provider.local.example.json) and pass the file with `--provider-file`. Repeat the option to include more than one provider. Specify a unique `custom-*` ID, an HTTP(S) URL, the protocol, and the token limits for each model. Keep keys outside the manifest. If `requiresKey` is true (the default), use an environment variable derived from the ID, such as `CUSTOM_MY_PROVIDER_API_KEY`, or pass `--key-file`.
+
+`modelsUrl` is optional and must use the same origin as the endpoint. Specify it to use `--live` and `prune`. The response must be a full, unpaginated OpenAI-compatible list. For `--powerful`, declare IDs in `powerfulIds`. With the Messages protocol, include `/v1` in the base when it is part of the `/v1/messages` route.
+
+## Add, replace and remove models
+
+- `add` and `init` add models and update selected entries. Other models and providers remain available.
+- `--replace` replaces managed selections for the specified providers after creating backups. Preview the changes with `--dry-run`.
+- `--models` accepts comma-separated IDs. Use `<group>/<model>` to distinguish the same ID in Go and PAYG.
+- `--default-model` explicitly sets the Copilot CLI default. Pass the model ID or the qualified selection shown by the command.
+- `--powerful` loads the editorial selection in [data/curation.json](../data/curation.json). For FreeLLMAPI it includes router strategies.
+- `--live` checks availability upstream before adding: the OpenCode APIs, the chosen FreeLLMAPI server or the manifest's `modelsUrl`.
+- `prune` queries the full upstream list and previews removal of managed models that have disappeared. Add `--apply` to remove them.
+
+```console
+npx --yes @pathbit/agentmodelkit@latest prune --providers opencode
+npx --yes @pathbit/agentmodelkit@latest prune --providers opencode --apply
+npx --yes @pathbit/agentmodelkit@latest prune --url 'https://llm.example.com/v1/t/EXAMPLE_TOKEN'
+```
+
+The `catalog list` and `catalog update` commands, the cache and the sources are in [Catalogs](../data/README.md).
+
+[Documentation index](README.md)

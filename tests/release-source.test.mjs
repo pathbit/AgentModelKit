@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
+import { sameDistributionInputs } from "../scripts/distribution-inputs.mjs";
 import { autoRelease, resolveRelease } from "../scripts/release-source.mjs";
 
 const repository = "pathbit/AgentModelKit";
@@ -100,7 +105,8 @@ test("automatic release can tag an approved main version even if an earlier push
 
 test("an unchanged version with an existing tag and a superseded main commit skip publication", async () => {
   const context = { runId: "11", commit, pkg };
-  assert.equal(await autoRelease({ ...context, previous: pkg, request: reader({
+  const sourcesMatch = (marked, current) => marked === "d".repeat(40) && current === commit;
+  assert.equal(await autoRelease({ ...context, previous: pkg, sourcesMatch, request: reader({
     ...ciResponses,
     [`${api}/git/ref/heads/main`]: ref,
     [tagPath]: { object: { type: "commit", sha: "d".repeat(40) } },
@@ -109,4 +115,33 @@ test("an unchanged version with an existing tag and a superseded main commit ski
     ...context, previous: { ...pkg, version: "0.0.1" },
     request: reader({ ...ciResponses, [`${api}/git/ref/heads/main`]: { object: { sha: "c".repeat(40) } } }),
   }), "Main has advanced.");
+});
+
+test("a published file changed under an existing version fails the release instead of skipping it", async () => {
+  await assert.rejects(autoRelease({ runId: "11", commit, pkg, previous: pkg, request: reader({
+    ...ciResponses,
+    [`${api}/git/ref/heads/main`]: ref,
+    [tagPath]: { object: { type: "commit", sha: "d".repeat(40) } },
+  }) }), /^Error: Distribution files changed since v0\.0\.2 \(ddddddd\), but the version did not\./);
+});
+
+test("the installers are published files, and the guides are not", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "amk-inputs-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", ["-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", ...args],
+    { encoding: "utf8" }).trim();
+  const commitFile = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+    git("add", "-A");
+    git("commit", "--quiet", "-m", file);
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "--quiet");
+  const released = commitFile(".github/distribution-paths", fs.readFileSync(".github/distribution-paths", "utf8"));
+  assert.equal(sameDistributionInputs(root, released, commitFile("docs/INSTALL.md", "guide\n")), true);
+  for (const file of ["install.sh", "install.ps1", "src/cli.mjs"]) {
+    const before = git("rev-parse", "HEAD");
+    assert.equal(sameDistributionInputs(root, before, commitFile(file, `${file}\n`)), false, file);
+  }
 });

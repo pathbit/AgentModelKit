@@ -1,28 +1,28 @@
 ---
-description: Requisitos do AgentModelKit.
+description: AgentModelKit product requirements.
 status: aprovado
 ---
 
-# Requisitos do produto
+# Product requirements
 
-[English](PRD.en.md) · [Español](PRD.es.md) · [Documentação](README.md)
+[Português (Brasil)](PRD.pt-BR.md) · [Español](PRD.es.md) · [Documentation](README.md)
 
-O AgentModelKit configura o acesso a modelos de IA em projetos novos ou existentes. O público inclui quem trabalha com mais de um agente de código e precisa manter providers e modelos consistentes sem configurar cada cliente à mão.
+AgentModelKit configures access to AI models in new and existing projects. It serves people who work with more than one coding agent and need consistent providers and models without configuring every client by hand.
 
-## Requisitos
+## Requirements
 
-1. Executar via `npx` com Node.js 18 ou posterior. O npmjs oferece `@latest` e versões fixas. O tarball de cada GitHub Release também é público.
-2. Configurar OpenCode por projeto, VS Code por perfil e Copilot CLI pelo arquivo do usuário. O menu permite marcar vários clientes. A automação usa argumentos.
-3. Configurar OpenCode Go/PAYG, FreeLLMAPI local ou remoto e providers declarados em manifestos. A execução padrão usa os catálogos inclusos.
-4. Mostrar o efeito de alterações com `--dry-run`, criar backups ao regravar arquivos existentes e preservar entradas manuais.
-5. Manter guias em português do Brasil, inglês e espanhol. A CLI, o código e os scripts usam inglês.
+1. Run through `npx` with Node.js 18 or later. npmjs offers `@latest` and pinned versions. Each GitHub Release also has a public tarball.
+2. Configure OpenCode per project, VS Code per profile and Copilot CLI through the user file. The menu selects several clients. Automation uses arguments.
+3. Configure OpenCode Go/PAYG, local or remote FreeLLMAPI and providers declared in manifests. A default run uses the bundled catalogs.
+4. Show the effect of changes with `--dry-run`, back up existing files before rewriting them and preserve manual entries.
+5. Keep the documentation in English, the primary language, with Brazilian Portuguese and Spanish copies. The CLI, code and scripts use English.
 
-## Como verificar
+## How to verify
 
-O [início rápido](../README.md) documenta o fluxo do usuário. [Experiência no terminal](UX.md) descreve o menu e os erros. A [arquitetura](ARCHITECTURE.md) registra as fronteiras entre projeto e perfil. O [roadmap](ROADMAP.md) vincula as entregas e as verificações da próxima versão.
+The [quick start](../README.md) documents the user flow. [Terminal experience](UX.md) describes the menu and errors. The [architecture](ARCHITECTURE.md) records the boundaries between project and profile. The [roadmap](ROADMAP.md) links the deliveries to the checks of the next version.
 
-## Limites e decisões
+## Boundaries and decisions
 
-Os clientes e os servidores de inferência têm instalações e credenciais próprias. A CLI gera os arquivos com os dados fornecidos. Novos clientes, novas integrações e mudanças nas regras de credenciais entram no roadmap quando houver requisitos verificáveis.
+Clients and inference servers have their own installations and credentials. The CLI generates the files from the data it is given. New clients, new integrations and changes to credential rules enter the roadmap when there are verifiable requirements.
 
-Baseline levantada do código, da documentação e da `0.0.1` publicada. Base aprovada pelo mantenedor em 25 de novembro de 2026 para a entrega da `0.0.2`.
+Baseline drawn from the code, the documentation and the published `0.0.1`. The maintainer approved this baseline on November 25, 2026 for the `0.0.2` delivery.

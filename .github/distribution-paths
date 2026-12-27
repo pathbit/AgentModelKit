@@ -3,4 +3,6 @@ data/*.json
 package.json
 package-lock.json
 .npmignore
+install.sh
+install.ps1
 :(exclude,glob)src/**/README*.md

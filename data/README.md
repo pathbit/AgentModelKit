@@ -1,18 +1,29 @@
-# Catálogos
+# Catalogs
 
-[English](README.en.md) · [Español](README.es.md)
+[Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-Os arquivos nesta pasta são incluídos no tarball npm.
+The files in this folder are included in the npm tarball.
 
-| Arquivo | Origem e uso |
+| File | Source and use |
 | --- | --- |
-| `opencode-catalog.json` | APIs oficiais do Go e Console. Traz os modelos de chat com metadados de protocolo e o conjunto completo de IDs por origem para auditoria. |
-| `freellmapi-catalog.json` | Catálogo público mensal do FreeLLMAPI, validado com a chave Ed25519 publicada pelo projeto. Inclui modelos de referência e as estratégias virtuais usadas pela CLI. |
-| `curation.json` | Seleção editorial. Revise os IDs, os critérios e a data quando houver mudança de catálogo. |
-| `awesome-free-providers.json` | Snapshot de referência comunitário. Use-o para pesquisar endpoints e crie um manifesto manual com os dados que você verificar. |
+| `opencode-catalog.json` | Official Go and Console APIs. Holds the chat models with protocol metadata and the full set of IDs per source for auditing. |
+| `freellmapi-catalog.json` | FreeLLMAPI's public monthly catalog, verified with the Ed25519 key the project publishes. Includes reference models and the virtual strategies the CLI uses. |
+| `curation.json` | Editorial selection used by `--powerful`, maintained by hand, without calling an AI model. Review the IDs, criteria and date when the catalog changes. |
+| `awesome-free-providers.json` | Community reference snapshot. Use it to research endpoints and create a manual manifest with the data you verify. |
 
-O usuário pode atualizar o cache com `catalog update [--source opencode|freellmapi|all]`. O cache fica em `AGENTMODELKIT_CATALOG_DIR` quando definido. O padrão é `$XDG_CACHE_HOME/agentmodelkit/catalogs` ou `~/.cache/agentmodelkit/catalogs`. O CLI usa o snapshot do pacote quando ainda não existe cache para uma fonte.
+Users can update the cache with `catalog update [--source opencode|freellmapi|all]`. The cache lives in `AGENTMODELKIT_CATALOG_DIR` when set. The default is `$XDG_CACHE_HOME/agentmodelkit/catalogs` or `~/.cache/agentmodelkit/catalogs`. The CLI uses the bundled snapshot while a source has no cache yet.
 
-Quem mantém o repositório roda `npm run catalog:update -- --write` para regenerar os snapshots em `data/`. A opção `--check` retorna erro se houver diferença. O workflow mensal baixa as fontes oficiais e disponibiliza um patch para revisão. Mudanças na seleção `--powerful` são revisadas em `curation.json`.
+```console
+# Lists the catalogs in use.
+npx --yes @pathbit/agentmodelkit@latest catalog list
 
-As listas públicas vêm das APIs de [modelos do OpenCode](https://opencode.ai/docs/console/api/models/) e do [catálogo mensal do FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/architecture/05-catalog-sync.md). O snapshot comunitário usa o projeto [Awesome Free LLM APIs](https://github.com/mnfst/awesome-free-llm-apis).
+# Fetches the official OpenCode catalog and the signed FreeLLMAPI distribution.
+npx --yes @pathbit/agentmodelkit@latest catalog update
+
+# Updates one source only, without writing.
+npx --yes @pathbit/agentmodelkit@latest catalog update --source opencode --dry-run
+```
+
+Repository maintainers run `npm run catalog:update -- --write` to regenerate the snapshots in `data/`. The `--check` option returns an error when there is a difference. The monthly workflow downloads the official sources and offers a patch for review. Changes to the `--powerful` selection are reviewed in `curation.json`.
+
+The public lists come from the [OpenCode model APIs](https://opencode.ai/docs/console/api/models/) and the [FreeLLMAPI monthly catalog](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/architecture/05-catalog-sync.md). The community snapshot uses the [Awesome Free LLM APIs](https://github.com/mnfst/awesome-free-llm-apis) project.
