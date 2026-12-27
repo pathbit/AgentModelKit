@@ -29,6 +29,7 @@
 - Options may come before the command, as in `--yes init` or `--dry-run restore`. Before, the command had to be the first argument and the CLI answered `Unexpected argument: init`.
 - `--key-file` and `--provider-file` accept a symbolic link to the file, such as the secrets mounted by Docker and Kubernetes. Before, the CLI stopped with `Expected a regular file`.
 - A `--provider-file` that does not exist is reported as not found. Before, the error was `Invalid manifest`.
+- On Windows, writing a file right after one with the same name was deleted no longer fails with `File changed during writing`.
 - The `.opencode` folder the CLI creates gets the normal project permissions (`755` with the default umask). Before, it was created as `700`, and other users and containers could not read `opencode.json`, which is written readable. Profile and key folders stay `700`.
 - A key with a control character or outside Latin-1, such as the zero-width space picked up when copying, is rejected before anything is written. Before, it was saved in the `.key` file and the settings, and no client could send it.
 - A catalog cache with valid JSON but no model lists gives `Invalid cache … Run catalog update`. Before, the error was `Cannot read properties of undefined`.

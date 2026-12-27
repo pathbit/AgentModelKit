@@ -7,7 +7,9 @@ export const permissionBits = 0o7777;
 export const backupSuffix = "-pbai4devs.bak";
 const versionedBackupSuffix = /^\.[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:-pbai4devs)?\.bak$/;
 
-const fileIdentity = ({ dev, ino, birthtimeNs }) => ({ dev, ino, birthtimeNs });
+// NTFS gives a new file the creation time of one with the same name deleted seconds before, so on Windows the
+// time cannot identify a file. Its file number is not reused, unlike an inode on other systems.
+const fileIdentity = ({ dev, ino, birthtimeNs }) => ({ dev, ino, birthtimeNs: process.platform === "win32" ? 0n : birthtimeNs });
 const sameIdentity = (left, right) => left === right || Boolean(left && right &&
   left.dev === right.dev && left.ino === right.ino && left.birthtimeNs === right.birthtimeNs);
 const pathKey = (file) => process.platform === "linux" ? file : file.toLowerCase();

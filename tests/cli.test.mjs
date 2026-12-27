@@ -457,13 +457,17 @@ test("doctor runs only programs from absolute PATH folders, never one planted in
 
 test("doctor says when a program it found does not give its version", (t) => {
   const { root, env } = makeTempEnv();
-  // On Windows, the ping that doctor stopped waiting for still holds this folder for a moment.
-  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const windows = process.platform === "win32";
   // copilot prints nothing, code ends with an error, and opencode takes longer than doctor waits.
   // PATH holds only this folder, so ping is named by its own path.
   const scripts = windows
-    ? { copilot: "@rem\r\n", code: "@exit /b 1\r\n", opencode: "@\"%SystemRoot%\\System32\\ping.exe\" -n 7 127.0.0.1 >nul\r\n@echo 9.9.9\r\n" }
+    ? {
+      copilot: "@rem\r\n",
+      code: "@exit /b 1\r\n",
+      // The ping outlives the doctor's wait, so it must not keep this folder as its working directory.
+      opencode: "@cd /d \"%SystemRoot%\"\r\n@\"%SystemRoot%\\System32\\ping.exe\" -n 7 127.0.0.1 >nul\r\n@echo 9.9.9\r\n",
+    }
     : { copilot: "#!/bin/sh\nexit 0\n", code: "#!/bin/sh\nexit 1\n", opencode: "#!/bin/sh\nexec /bin/sleep 6\n" };
   const program = (name) => path.join(root, windows ? `${name}.cmd` : name);
   for (const [name, script] of Object.entries(scripts)) fs.writeFileSync(program(name), script, { mode: 0o755 });
