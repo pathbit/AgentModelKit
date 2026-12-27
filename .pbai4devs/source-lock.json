@@ -181,6 +181,7 @@
     ".pbai4devs/scripts/lib/managed-content.mjs": "339910e6ae194d96a2654eb62ac4106f0e752fcb293db5fbddef8acf25e9ac82",
     ".pbai4devs/scripts/lib/managed-toml-parser.mjs": "6f1a8b7341f8d6071a80b670e4b5a4e1ff3cfc112c773e2e50991626142b6208",
     ".pbai4devs/scripts/lib/managed-toml.mjs": "6320ad25f59a6e87f526c3fc7a7af3e5bfd7b8a6b1ade42208ad5efe7cfe8d6a",
+    ".pbai4devs/scripts/lib/native-metadata.mjs": "940b5a88a1fb368483f1f1a364d8380909293112020af11d0607657719603cd2",
     ".pbai4devs/scripts/lib/native-paths.mjs": "2239a316c550454f882984a1443efd338618d68b9e851e52daa06dcb4d28b4b9",
     ".pbai4devs/scripts/lib/native-release.mjs": "a26796bc3d1ff6700f07bcb1ce47fe68a7349ac89800d0a239ead79af66d471d",
     ".pbai4devs/scripts/lib/npm.mjs": "08a352f414aa8ed968b61cf44084a0f9139ded00b49001a595a6ec5cc131c10e",
