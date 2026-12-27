@@ -25,9 +25,14 @@ const env = {
   ...(nativeGateways && { AMK_TEST_NATIVE_GATEWAYS: "1" }),
 };
 delete env.AGENTMODELKIT_CATALOG_DIR;
+// On GitHub Actions, failed tests are also reported as annotations.
+const reporters = process.env.GITHUB_ACTIONS === "true"
+  ? ["--test-reporter=spec", "--test-reporter-destination=stdout",
+    "--test-reporter=./scripts/ci-annotations.mjs", "--test-reporter-destination=stdout"]
+  : [];
 let result;
 try {
-  result = spawnSync(process.execPath, ["--test", ...files], { cwd: root, stdio: "inherit", env });
+  result = spawnSync(process.execPath, ["--test", ...reporters, ...files], { cwd: root, stdio: "inherit", env });
 } finally {
   rmSync(home, { recursive: true, force: true });
 }
