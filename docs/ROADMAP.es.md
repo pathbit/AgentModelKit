@@ -1,6 +1,6 @@
 ---
 description: Hoja de ruta de AgentModelKit.
-status: planejado
+status: planned
 ---
 
 # Hoja de ruta

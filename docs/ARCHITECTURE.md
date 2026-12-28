@@ -1,6 +1,6 @@
 ---
 description: Technical design of the AgentModelKit CLI.
-status: aprovado
+status: approved
 ---
 
 # Architecture

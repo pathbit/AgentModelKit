@@ -1,6 +1,6 @@
 ---
 description: Requisitos do AgentModelKit.
-status: aprovado
+status: approved
 ---
 
 # Requisitos do produto

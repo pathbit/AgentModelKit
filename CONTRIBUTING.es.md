@@ -51,8 +51,8 @@ PathBit mantiene el proyecto junto con [AgentDevKit](https://github.com/pathbit/
 El archivo [.pbai4devs/project.json](https://github.com/pathbit/AgentModelKit/blob/main/.pbai4devs/project.json) registra el idioma portugués y el cliente Codex. Con [Node.js 24 LTS o posterior](https://nodejs.org/es/download), ejecute en la raíz del clon:
 
 ```console
-node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs
-node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs --check
+node .pbai4devs/scripts/sync-agents/SCRIPT.mjs
+node .pbai4devs/scripts/sync-agents/SCRIPT.mjs --check
 ```
 
 La sincronización vuelve a crear `AGENTS.md`, `.agents/` y `.codex/` en el checkout. Git ignora esos archivos. Las referencias locales de Copilot en `.github` también quedan ignoradas, y la infraestructura de GitHub sigue versionada. Para cambiar la selección compartida, revise el manifiesto y sincronice de nuevo.

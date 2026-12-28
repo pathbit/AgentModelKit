@@ -1,6 +1,6 @@
 ---
 description: CLI setup experience.
-status: aprovado
+status: approved
 ---
 
 # Terminal experience

@@ -1,5 +1,5 @@
 ---
-status: publicado
+status: published
 ---
 
 # AgentModelKit 0.0.3

@@ -1,6 +1,6 @@
 ---
 description: Experiencia de configuración de la CLI.
-status: aprovado
+status: approved
 ---
 
 # Experiencia en terminal

@@ -1,6 +1,6 @@
 ---
 description: AgentModelKit 0.0.2
-status: aprovado
+status: approved
 ---
 
 # AgentModelKit 0.0.2 delivery

@@ -1,6 +1,6 @@
 ---
 description: AgentModelKit roadmap.
-status: planejado
+status: planned
 ---
 
 # Roadmap
