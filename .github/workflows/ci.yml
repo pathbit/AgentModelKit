@@ -56,6 +56,12 @@ jobs:
                 validate=false
               fi
             fi
+            # A change to the pipeline itself is proven by a full run.
+            pipeline_changes="$(git diff --name-only --no-renames "$BASE_SHA" HEAD -- .github/workflows/ci.yml .github/distribution-paths)"
+            if [[ -n "$pipeline_changes" ]]; then
+              build=true
+              validate=true
+            fi
           fi
           printf 'build=%s\nvalidate=%s\ndocumentation=%s\n' "$build" "$validate" "$documentation" >> "$GITHUB_OUTPUT"
       - name: Skip distribution build
