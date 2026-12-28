@@ -192,23 +192,28 @@ jobs:
           for name in install.sh install.ps1; do
             if test -f "$name"; then installers+=("$name"); fi
           done
-          if gh release view "$RELEASE_TAG" >/dev/null; then
-            verify_dir="$(mktemp -d)"
-            patterns=(--pattern "$archive" --pattern "$legacy")
-            for name in "${installers[@]}"; do patterns+=(--pattern "$name"); done
-            gh release download "$RELEASE_TAG" "${patterns[@]}" --dir "$verify_dir"
-            for name in "$archive" "$legacy"; do
-              if test -f "$verify_dir/$name"; then
-                cmp "$archive" "$verify_dir/$name"
+          verify_dir="$(mktemp -d)"
+          trap 'rm -rf "$verify_dir"' EXIT
+          verify_asset() {
+            gh release download "$RELEASE_TAG" --pattern "$1" --dir "$verify_dir"
+            cmp "${1#pathbit-}" "$verify_dir/$1"
+          }
+          # A partial release can have both installers but no package at their URL.
+          # Compare every existing asset before adding any missing ones.
+          if existing="$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')"; then
+            missing=()
+            for name in "$legacy" "$archive" "${installers[@]}"; do
+              if grep -Fxq "$name" <<< "$existing"; then
+                verify_asset "$name"
+              elif [[ "$name" != "$legacy" ]]; then
+                missing+=("$name")
               fi
             done
-            for name in "${installers[@]}"; do
-              if test -f "$verify_dir/$name"; then
-                cmp "$name" "$verify_dir/$name"
-              else
-                gh release upload "$RELEASE_TAG" "$name"
-              fi
-            done
+            if (( ${#missing[@]} )); then
+              gh release upload "$RELEASE_TAG" "${missing[@]}"
+            fi
           else
-            gh release create "$RELEASE_TAG" "$archive" "${installers[@]}" --verify-tag --generate-notes
+            missing=("$archive" "${installers[@]}")
+            gh release create "$RELEASE_TAG" "${missing[@]}" --verify-tag --generate-notes
           fi
+          for name in "${missing[@]}"; do verify_asset "$name"; done
