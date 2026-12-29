@@ -2,6 +2,12 @@
 
 [Português (Brasil)](CHANGELOG.pt-BR.md) · [Español](CHANGELOG.es.md)
 
+## 0.0.5
+
+- Automatic tagging retries GitHub requests for CI jobs and requires a single build decision before creating a release tag.
+- The language check now follows HTML comments across lines and reports the source line of each issue.
+- The contributor guides now use the AgentDevKit 0.1.0 sync command. The CLI and bundled model catalogs are unchanged.
+
 ## 0.0.4
 
 - New commands: `restore [client | copy]` returns the project and the profiles to the previous configuration, `backup <file> --apply` saves a one-off copy and `rollback vscode --apply` undoes the last write to the VS Code profile. `0.0.3` did not have them.

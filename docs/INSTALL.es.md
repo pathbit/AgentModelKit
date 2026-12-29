@@ -29,16 +29,16 @@ Fije el número de versión para repetir la misma configuración en automatizaci
 
 | Gestor | Última versión estable | Versión fija |
 | --- | --- | --- |
-| npm | `npx --yes @pathbit/agentmodelkit@latest --version` | `npx --yes @pathbit/agentmodelkit@0.0.4 --version` |
-| pnpm | `pnpm dlx @pathbit/agentmodelkit@latest --version` | `pnpm dlx @pathbit/agentmodelkit@0.0.4 --version` |
-| Yarn | `yarn dlx @pathbit/agentmodelkit@latest --version` | `yarn dlx @pathbit/agentmodelkit@0.0.4 --version` |
+| npm | `npx --yes @pathbit/agentmodelkit@latest --version` | `npx --yes @pathbit/agentmodelkit@0.0.5 --version` |
+| pnpm | `pnpm dlx @pathbit/agentmodelkit@latest --version` | `pnpm dlx @pathbit/agentmodelkit@0.0.5 --version` |
+| Yarn | `yarn dlx @pathbit/agentmodelkit@latest --version` | `yarn dlx @pathbit/agentmodelkit@0.0.5 --version` |
 
 Si pnpm o Yarn aplica un intervalo mínimo desde la publicación, `@latest` puede resolver a una versión anterior y una versión fija recién publicada puede rechazarse. Compruebe la salida de `--version`, espere o use `npx`. [pnpm dlx](https://pnpm.io/cli/pnx) · [Yarn dlx](https://yarnpkg.com/cli/dlx) · [Política de pnpm](https://pnpm.io/settings/dependency-resolution#minimumreleaseage) · [Política de Yarn](https://yarnpkg.com/configuration/yarnrc#npmMinimalAgeGate)
 
 ## GitHub Release, rama `main` y GitHub Packages
 
 ```console
-npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.4/agentmodelkit-0.0.4.tgz --version
+npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.5/agentmodelkit-0.0.5.tgz --version
 npx --yes --allow-git=root "git+https://github.com/pathbit/AgentModelKit.git#main" --version
 ```
 

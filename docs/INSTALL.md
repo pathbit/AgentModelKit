@@ -29,16 +29,16 @@ Pin the version number for reproducible automation runs. `dlx` requires [pnpm](h
 
 | Package manager | Latest stable release | Pinned version |
 | --- | --- | --- |
-| npm | `npx --yes @pathbit/agentmodelkit@latest --version` | `npx --yes @pathbit/agentmodelkit@0.0.4 --version` |
-| pnpm | `pnpm dlx @pathbit/agentmodelkit@latest --version` | `pnpm dlx @pathbit/agentmodelkit@0.0.4 --version` |
-| Yarn | `yarn dlx @pathbit/agentmodelkit@latest --version` | `yarn dlx @pathbit/agentmodelkit@0.0.4 --version` |
+| npm | `npx --yes @pathbit/agentmodelkit@latest --version` | `npx --yes @pathbit/agentmodelkit@0.0.5 --version` |
+| pnpm | `pnpm dlx @pathbit/agentmodelkit@latest --version` | `pnpm dlx @pathbit/agentmodelkit@0.0.5 --version` |
+| Yarn | `yarn dlx @pathbit/agentmodelkit@latest --version` | `yarn dlx @pathbit/agentmodelkit@0.0.5 --version` |
 
 If pnpm or Yarn enforces a minimum release age, `@latest` may resolve to an earlier version and a newly published pinned version may be refused. Check the `--version` output, wait or use `npx`. [pnpm dlx](https://pnpm.io/cli/pnx) · [Yarn dlx](https://yarnpkg.com/cli/dlx) · [pnpm policy](https://pnpm.io/settings/dependency-resolution#minimumreleaseage) · [Yarn policy](https://yarnpkg.com/configuration/yarnrc#npmMinimalAgeGate)
 
 ## GitHub Release, `main` branch and GitHub Packages
 
 ```console
-npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.4/agentmodelkit-0.0.4.tgz --version
+npx --yes --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.5/agentmodelkit-0.0.5.tgz --version
 npx --yes --allow-git=root "git+https://github.com/pathbit/AgentModelKit.git#main" --version
 ```
 

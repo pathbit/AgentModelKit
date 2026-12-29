@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) · [Español](CHANGELOG.es.md)
 
+## 0.0.5
+
+- A automação de tags repete consultas ao GitHub quando há falhas na leitura dos jobs de CI e exige uma única decisão de build antes de criar a tag da versão.
+- A verificação de idioma agora acompanha comentários HTML em várias linhas e indica a linha de cada ocorrência.
+- Os guias de contribuição agora usam o comando de sincronização do AgentDevKit 0.1.0. A CLI e os catálogos de modelos incluídos no pacote continuam iguais.
+
 ## 0.0.4
 
 - Comandos novos: `restore [cliente | cópia]` volta à configuração anterior do projeto e dos perfis, `backup <arquivo> --apply` guarda uma cópia avulsa e `rollback vscode --apply` desfaz a última gravação no perfil do VS Code. A `0.0.3` não os tinha.
