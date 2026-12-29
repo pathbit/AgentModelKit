@@ -39,6 +39,25 @@ describe('verdicts', () => {
   test('literals', () => checkGroup('literals', value => rules.identifierReason(value) || rules.pathReason(value)));
 });
 
+test('HTML comments keep their line numbers and stop at the closing marker', () => {
+  const rules = new gate.Rules(WORDS);
+  const word = CASES.lines.fail.find(line => /^[A-Za-z]+$/.test(line));
+  const scan = (lines, path = 'page.html') => {
+    const text = lines.join('\n');
+    return gate.checkContent(rules, path, gate.fileKind(path, text), text)
+      .map(([line, rule]) => [line, rule]).sort(([a], [b]) => a - b);
+  };
+  assert.deepEqual(scan([
+    `Read more <!-- ${word}`, word, `${word} --> More text here`,
+    `${word} --> More text here`, `Read more <!-- English --> <!-- ${word} --> End here`,
+  ]), [[1, 'text'], [2, 'text'], [3, 'text'], [5, 'text']]);
+  assert.deepEqual(scan(['<!--', `${word} --!> More text here`]), [[2, 'text']]);
+  assert.deepEqual(scan([`Read more <!-- ${word}`]), [[1, 'text']]);
+  assert.deepEqual(scan([`${word} --> More text here`]), []);
+  assert.deepEqual(scan(['const a = "<!--";', `const b = "${word} --> More text here";`], 'view.js'), []);
+  assert.deepEqual(scan(['const a = `<!--', `${word} --> More text here\`;`], 'view.js'), [[2, 'text']]);
+});
+
 test('each file format', async t => {
   const rules = new gate.Rules(WORDS, CASES.config);
   for (const { path, lines, expect } of CASES.files) {

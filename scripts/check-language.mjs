@@ -115,12 +115,27 @@ const PLACEHOLDER = /%(?:\([^)\n]{0,100}\))?[-#0+]{0,5}[0-9]{0,5}(?:\.[0-9]{1,5}
 const SEGMENTS = [
   /(?:^|(?<=[ \t<]))(?:#+|\/\/|--|;)[ \t]+([^\n]+)/g,
   /\/\*([^\n]*?)(?:\*\/|$)/g,
-  /<!--([^\n]*?)(?:-->|$)/g,
   />([^<>\n]+)</g,
   /"([^"\n]{1,200})"/g,
   /'([^'\n]{1,200})'/g,
 ];
 const CODE_SPAN = /(`+)([^`\n]+)\1/g;
+
+// Scan delimiters once, keeping each comment fragment on its own source line.
+function htmlComments(line, continued = false) {
+  const parts = [];
+  let start = continued ? 0 : -1;
+  for (const mark of line.matchAll(/<!--|--!?>/g)) {
+    if (mark[0] === '<!--') {
+      if (start < 0) start = mark.index + 4;
+    } else if (start >= 0) {
+      parts.push(line.slice(start, mark.index));
+      start = -1;
+    }
+  }
+  if (start >= 0) parts.push(line.slice(start));
+  return { parts, open: start >= 0 };
+}
 
 // --- lexers ----------------------------------------------------------------
 
@@ -416,8 +431,8 @@ export class Rules {
   }
 
   /** The first piece of a line that is Portuguese by itself. */
-  segmentReason(line) {
-    const parts = SEGMENTS.flatMap(pattern => captured(pattern, line));
+  segmentReason(line, comments = htmlComments(line).parts) {
+    const parts = SEGMENTS.flatMap(pattern => captured(pattern, line)).concat(comments);
     if (line.replace(/^[ \t]+/, '').startsWith('|')) parts.push(...line.split('|'));
     for (const part of parts) {
       const reason = this.textReason(part);
@@ -883,8 +898,12 @@ export function checkContent(rules, path, kind, text) {
     if (reason && !table.has(key)) table.set(key, [number, value, reason]);
   };
 
+  let commentLine = 0;
   for (const [event, number, value] of fileEvents(kind, text)) {
-    if (exempt.has(number)) continue;
+    if (event !== 'prose') {
+      commentLine = 0; // A separate literal cannot continue a comment.
+      if (exempt.has(number)) continue;
+    }
     if (event === 'name') {
       note(hard, number, value, rules.nameReason(value));
     } else if (event === 'literal') {
@@ -898,12 +917,19 @@ export function checkContent(rules, path, kind, text) {
         spans.push(content);
         return whole;
       });
+      let comments = [];
+      if (commentLine === number || line.includes('<!--')) {
+        const { parts, open } = htmlComments(line, commentLine === number);
+        comments = parts;
+        commentLine = open ? number + 1 : 0;
+      }
+      if (exempt.has(number)) continue;
       let reason = rules.textReason(line);
       if (reason) {
         if (!prose.has(number)) prose.set(number, reason);
       } else {
         const suspect = rules.mayHoldPortuguese(line);
-        reason = suspect ? rules.segmentReason(line) : null;
+        reason = suspect ? rules.segmentReason(line, comments) : null;
         if (reason && !pieces.has(number)) pieces.set(number, reason);
         for (const span of spans) note(soft, number, span, rules.identifierReason(span));
         const cleaned = rules.clean(line);
