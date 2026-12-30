@@ -67,7 +67,7 @@ jobs:
       - if: steps.scope.outputs.publish == 'true'
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: 24
+          node-version: 'lts/-1'
       - name: Create version tag and dispatch release
         if: steps.scope.outputs.publish == 'true'
         env:

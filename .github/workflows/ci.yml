@@ -84,7 +84,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: 24
+          node-version: 'lts/-1'
       - run: npm run check
 
   test:
@@ -96,17 +96,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Test the release runtime on each OS and the next runtime on Linux.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
+        node: ['lts/-1']
         include:
-          - os: ubuntu-latest
-            node: 24
-          - os: windows-latest
-            node: 24
-          - os: macos-15-intel
-            node: 24
-          - os: ubuntu-latest
-            node: 26
-
+          - { os: ubuntu-latest, node: 'lts/*' }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -114,19 +107,26 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ matrix.node }}
+          check-latest: ${{ matrix.node == 'lts/*' }}
+      - name: Verify Node.js LTS support
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          major=$(node -p 'process.release.lts && process.version.split(".")[0]')
+          curl -fsS --retry 2 --max-time 15 https://raw.githubusercontent.com/nodejs/Release/main/schedule.json |
+            jq -e --arg v "$major" --arg today "$(date -u +%F)" '.[$v] | .lts != null and .lts <= $today and $today < .end'
       - name: Check catalogs, documentation and language
-        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 'lts/-1'
         run: npm run check
       - run: npm test
         env:
-          # Run the clean-PATH download test in the suite once per OS.
-          AMK_TEST_BOOTSTRAP_DOWNLOAD: ${{ matrix.node == 24 && '1' || '0' }}
+          AMK_TEST_BOOTSTRAP_DOWNLOAD: ${{ matrix.node == 'lts/-1' && '1' || '0' }}
       - run: npm run test:package
         if: needs.distribution.outputs.build == 'true'
         env:
           AGENTMODELKIT_ARTIFACT_DIR: ${{ runner.temp }}/release
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: needs.distribution.outputs.build == 'true' && matrix.os == 'ubuntu-latest' && matrix.node == 24 && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        if: needs.distribution.outputs.build == 'true' && matrix.os == 'ubuntu-latest' && matrix.node == 'lts/-1' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
         with:
           name: agentmodelkit-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release
