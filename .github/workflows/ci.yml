@@ -93,6 +93,11 @@ jobs:
     name: ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    outputs:
+      Linux: ${{ steps.suite.outputs.Linux }}
+      Windows: ${{ steps.suite.outputs.Windows }}
+      macOS: ${{ steps.suite.outputs.macOS }}
+      current: ${{ steps.suite.outputs.current }}
     strategy:
       fail-fast: false
       matrix:
@@ -118,8 +123,20 @@ jobs:
       - name: Check catalogs, documentation and language
         if: matrix.os == 'ubuntu-latest' && matrix.node == 'lts/-1'
         run: npm run check
+      - name: Cache pinned client archives
+        if: runner.os == 'macOS'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/amk-archives
+          key: native-${{ runner.arch }}-${{ hashFiles('scripts/ci-gateways.sh') }}
+      - name: Verify and unpack native gateway clients
+        if: runner.os == 'macOS'
+        run: bash scripts/ci-gateways.sh
       - run: npm test
+        id: suite
         env:
+          AMK_TEST_JOB: ${{ matrix.node == 'lts/*' && 'current' || runner.os }}
+          AMK_TEST_NATIVE_GATEWAYS: ${{ runner.os == 'macOS' && '1' || '0' }}
           AMK_TEST_BOOTSTRAP_DOWNLOAD: ${{ matrix.node == 'lts/-1' && '1' || '0' }}
       - run: npm run test:package
         if: needs.distribution.outputs.build == 'true'
@@ -131,3 +148,18 @@ jobs:
           name: agentmodelkit-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release
           if-no-files-found: error
+
+  coverage:
+    name: Verify cross-platform tests
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 'lts/-1'
+      - run: node scripts/ci-matrix.mjs
+        env:
+          AMK_TEST_REPORTS: ${{ toJSON(needs.test.outputs) }}
