@@ -139,7 +139,8 @@ jobs:
           AMK_TEST_NATIVE_GATEWAYS: ${{ runner.os == 'macOS' && '1' || '0' }}
           AMK_TEST_BOOTSTRAP_DOWNLOAD: ${{ matrix.node == 'lts/-1' && '1' || '0' }}
       - run: npm run test:package
-        if: needs.distribution.outputs.build == 'true'
+        # For test-only changes, still verify the package once on Linux.
+        if: needs.distribution.outputs.build == 'true' || (matrix.os == 'ubuntu-latest' && matrix.node == 'lts/-1')
         env:
           AGENTMODELKIT_ARTIFACT_DIR: ${{ runner.temp }}/release
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

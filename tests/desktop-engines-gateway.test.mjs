@@ -156,6 +156,8 @@ test("Claude Code streams on the Messages protocol used by the Claude Desktop ga
     "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--", prompt,
   ], fixture, {
     CLAUDE_CONFIG_DIR: path.join(fixture.root, "claude"), ANTHROPIC_BASE_URL: url,
+    // The CLI otherwise creates /tmp/claude-<uid> even when TMPDIR is set.
+    CLAUDE_CODE_TMPDIR: fixture.env.TMPDIR,
     ANTHROPIC_API_KEY: "synthetic", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
   });
   assert.ok(stdout.includes(marker), "Claude Code output must contain the gateway response");
